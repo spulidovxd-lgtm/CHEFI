@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import {
-  seed, migrate, uid, blankUser, openVacancies, toggleReact, TRIAL_VACANCIES,
-  type State, type StateV1, type User, type Role, type Job, type AppStatus, type PostTag, type Reaction,
+  seed, migrate, uid, blankUser, openVacancies, toggleLike, TRIAL_VACANCIES,
+  type State, type StateV1, type User, type Role, type Job, type AppStatus, type PostTag,
 } from './logic'
 
 // shortcut: everything lives in this browser (localStorage + IndexedDB), so accounts and messages
@@ -89,7 +89,7 @@ export function send(from: string, to: string, text: string) {
 export function sendMeet(from: string, to: string, when: string, place: string): string | null {
   const w = when.trim().slice(0, 60), pl = place.trim().slice(0, 80)
   if (!w || !pl) return 'Pick a day, a time and a place.'
-  set({ ...state, messages: [...state.messages, { id: uid(), from, to, text: `📅 Meet-up: ${w} · 📍 ${pl}`, at: Date.now(), read: false, meet: { when: w, place: pl } }] })
+  set({ ...state, messages: [...state.messages, { id: uid(), from, to, text: `Meet-up: ${w} · ${pl}`, at: Date.now(), read: false, meet: { when: w, place: pl } }] })
   return null
 }
 
@@ -105,14 +105,19 @@ export function connect(from: string, to: string) {
 export const acceptConnection = (id: string) => set({ ...state, connections: state.connections.map(c => (c.id === id ? { ...c, accepted: true } : c)) })
 export const removeConnection = (id: string) => set({ ...state, connections: state.connections.filter(c => c.id !== id) })
 
-export function addPost(author: string, text: string, tag: PostTag, emoji?: string): string | null {
+export async function addPost(author: string, text: string, tag: PostTag, photo?: File): Promise<string | null> {
   const t = text.trim()
-  if (t.length < 2) return 'Write something first.'
-  set({ ...state, posts: [{ id: uid(), author, text: t.slice(0, 500), tag, emoji, at: Date.now(), reacts: {} }, ...state.posts] })
+  if (t.length < 2 && !photo) return 'Write something or add a photo.'
+  const id = uid()
+  if (photo) {
+    const problem = await saveImage('post:' + id, photo)
+    if (problem) return problem
+  }
+  set({ ...state, posts: [{ id, author, text: t.slice(0, 500), tag, photo: !!photo, at: Date.now(), reacts: {} }, ...state.posts] })
   return null
 }
-export const react = (postId: string, userId: string, r: Reaction) =>
-  set({ ...state, posts: state.posts.map(p => (p.id === postId ? toggleReact(p, userId, r) : p)) })
+export const like = (postId: string, userId: string) =>
+  set({ ...state, posts: state.posts.map(p => (p.id === postId ? toggleLike(p, userId) : p)) })
 
 export function resetDemo() {
   set(seed())
@@ -133,29 +138,47 @@ function idb(): Promise<IDBDatabase> {
   })
 }
 
-export async function saveResume(userId: string, file: File): Promise<string | null> {
-  if (!RESUME_TYPES.includes(file.type)) return 'Upload a PDF, Word document or photo (PNG/JPG).'
-  if (file.size > RESUME_MAX) return 'That file is over 5 MB. Try exporting a smaller PDF.'
+async function putFile(key: string, file: File): Promise<string | null> {
   try {
     const db = await idb()
     await new Promise<void>((res, rej) => {
       const t = db.transaction('files', 'readwrite')
-      t.objectStore('files').put(file, 'resume:' + userId)
+      t.objectStore('files').put(file, key)
       t.oncomplete = () => res()
       t.onerror = () => rej(t.error)
     })
+    return null
   } catch {
     return 'This browser blocked file storage. Try another browser or turn off private mode.'
   }
-  updateUser(userId, { resume: { name: file.name, size: file.size, type: file.type } })
-  return null
 }
 
-export async function resumeUrl(userId: string): Promise<string | null> {
+export async function saveResume(userId: string, file: File): Promise<string | null> {
+  if (!RESUME_TYPES.includes(file.type)) return 'Upload a PDF, Word document or photo (PNG/JPG).'
+  if (file.size > RESUME_MAX) return 'That file is over 5 MB. Try exporting a smaller PDF.'
+  const problem = await putFile('resume:' + userId, file)
+  if (!problem) updateUser(userId, { resume: { name: file.name, size: file.size, type: file.type } })
+  return problem
+}
+
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+async function saveImage(key: string, file: File): Promise<string | null> {
+  if (!IMAGE_TYPES.includes(file.type)) return 'Add a JPG, PNG or WebP photo.'
+  if (file.size > RESUME_MAX) return 'That photo is over 5 MB. Try a smaller one.'
+  return putFile(key, file)
+}
+
+export async function saveAvatar(userId: string, file: File): Promise<string | null> {
+  const problem = await saveImage('avatar:' + userId, file)
+  if (!problem) updateUser(userId, { avatar: Date.now() })
+  return problem
+}
+
+export async function fileUrl(key: string): Promise<string | null> {
   try {
     const db = await idb()
     const blob = await new Promise<Blob | undefined>((res, rej) => {
-      const r = db.transaction('files').objectStore('files').get('resume:' + userId)
+      const r = db.transaction('files').objectStore('files').get(key)
       r.onsuccess = () => res(r.result as Blob | undefined)
       r.onerror = () => rej(r.error)
     })

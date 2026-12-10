@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {
   seed, migrate, filterJobs, filterTalent, threads, strength, blankUser, openVacancies, connectionCount, connectionBetween,
-  toggleReact, badges, level, canSeePhone, normalizePhone, phoneLabel, TRIAL_VACANCIES, type StateV1,
+  toggleLike, badges, level, canSeePhone, normalizePhone, phoneLabel, TRIAL_VACANCIES, type StateV1,
 } from '../src/app/logic.ts'
 
 const s = seed(1_000_000_000_000)
@@ -50,13 +50,13 @@ assert.equal(strength({ ...fresh, headline: 'Cook', skills: ['a', 'b', 'c'], abo
 assert.equal(openVacancies(s, 's-fogon'), 2)
 assert.equal(connectionCount(s, 's-andrea'), 2)
 
-// Reactions: one per person, toggle off, switch
+// Likes: tap to like, tap again to remove, any older reaction counts as a like
 const p0 = s.posts[0]
-const p1 = toggleReact(p0, 'me', '🔥')
-assert.equal(p1.reacts.me, '🔥')
-assert.equal(toggleReact(p1, 'me', '🔥').reacts.me, undefined)
-assert.equal(toggleReact(p1, 'me', '🤤').reacts.me, '🤤')
+const p1 = toggleLike(p0, 'me')
+assert.ok(p1.reacts.me)
+assert.equal(toggleLike(p1, 'me').reacts.me, undefined)
 assert.equal(p0.reacts.me, undefined, 'original post untouched')
+assert.equal(toggleLike(p0, 's-andrea').reacts['s-andrea'], undefined, 'an older 🤤 reaction is removed by one tap')
 
 // Badges and level
 const andrea = s.users.find(u => u.id === 's-andrea')!

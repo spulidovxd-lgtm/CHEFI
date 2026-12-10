@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { canSeePhone, phoneLabel, smsLink, telLink, waLink, type User } from './logic'
-import { resumeUrl, useStore, me } from './store'
+import { fileUrl, useStore, me } from './store'
+import { PHOTOS } from './photos'
 
 const ICONS = {
   home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
@@ -22,6 +23,11 @@ const ICONS = {
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
   spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9.5h.01',
+  trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8',
+  heart: 'M12 20s-7-4.4-9-9a5 5 0 0 1 9-3a5 5 0 0 1 9 3c-2 4.6-9 9-9 9z',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  x: 'M6 6l12 12M18 6L6 18',
 }
 export type IconName = keyof typeof ICONS
 
@@ -35,31 +41,46 @@ export function Icon({ name, className = 'h-6 w-6' }: { name: IconName; classNam
 
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?'
 
-// Each person keeps the same colour everywhere, picked from their name.
-const GRADS = [
-  'bg-gradient-to-br from-[#0C198D] to-[#3343C4] text-white',
-  'bg-gradient-to-br from-[#3343C4] to-[#7B61FF] text-white',
-  'bg-gradient-to-br from-[#0C198D] to-[#2B9BFF] text-white',
-  'bg-gradient-to-br from-[#FFC83D] to-[#FF8A3D] text-chefi-ink',
-  'bg-gradient-to-br from-[#0A1033] to-[#3343C4] text-white',
-  'bg-gradient-to-br from-[#FF6B8B] to-[#7B61FF] text-white',
-]
-const grad = (name: string) => GRADS[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % GRADS.length]
-
-export function Avatar({ u, size = 'h-12 w-12 text-base', ring = false }: { u: Pick<User, 'name' | 'role'>; size?: string; ring?: boolean }) {
-  const shape = u.role === 'restaurant' ? 'rounded-2xl' : 'rounded-full'
-  return (
-    <span className={`grid shrink-0 place-items-center font-display font-extrabold ${grad(u.name)} ${shape} ${size} ${ring ? 'border-4 border-white shadow-md' : ''}`} aria-hidden="true">
-      {initials(u.name)}
-    </span>
-  )
+// Load a file saved in this browser (résumé, photo) as a temporary URL. `version` reloads it after a re-upload.
+// shortcut: object URLs are kept for the whole visit (a few photos and résumés), never revoked; revoke on replace if files get large.
+const urls = new Map<string, Promise<string | null>>()
+export function useFileUrl(key: string | null, version = '') {
+  const id = key ? key + '|' + version : ''
+  const [state, setState] = useState({ id: '', url: null as string | null, missing: false })
+  useEffect(() => {
+    if (!key) return
+    let live = true
+    let p = urls.get(id)
+    if (!p) { p = fileUrl(key); urls.set(id, p) }
+    void p.then(r => {
+      if (!r) urls.delete(id) // look again next time, the file may be uploaded later
+      if (live) setState({ id, url: r, missing: !r })
+    })
+    return () => { live = false }
+  }, [key, id])
+  return state.id === id ? state : { url: null, missing: false }
 }
 
+// Everyone keeps the same shade of blue everywhere, picked from their name.
+const TONES = ['bg-chefi text-white', 'bg-chefi-mid text-white', 'bg-chefi-deep text-white', 'bg-chefi-soft text-chefi', 'bg-[#2B4FD8] text-white']
+const tone = (name: string) => TONES[[...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TONES.length]
+
+type Who = Pick<User, 'name' | 'role'> & { id?: string; avatar?: number }
+export function Avatar({ u, size = 'h-12 w-12 text-base', ring = false, round = false }: { u: Who; size?: string; ring?: boolean; round?: boolean }) {
+  const stock = u.id ? PHOTOS[u.id] : undefined
+  const { url } = useFileUrl(!stock && u.avatar && u.id ? 'avatar:' + u.id : null, String(u.avatar ?? ''))
+  const src = stock ?? url
+  const cls = `shrink-0 ${round || u.role !== 'restaurant' ? 'rounded-full' : 'rounded-xl'} ${size} ${ring ? 'border-4 border-white' : ''}`
+  if (src) return <img src={src} alt="" className={`${cls} bg-chefi-wash object-cover`} />
+  return <span className={`grid place-items-center font-display font-bold ${tone(u.name)} ${cls}`} aria-hidden="true">{initials(u.name)}</span>
+}
+
+export const cardCls = 'rounded-2xl border border-chefi/[.09] bg-white shadow-[0_1px_2px_rgba(10,16,51,.04)]'
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-3xl bg-white shadow-[0_1px_2px_rgba(12,25,141,.05),0_14px_34px_-18px_rgba(12,25,141,.28)] ring-1 ring-chefi/[.07] ${className}`}>{children}</div>
+  return <div className={`${cardCls} ${className}`}>{children}</div>
 }
 
-export const SampleTag = () => <span className="rounded-full bg-chefi-wash px-2 py-0.5 align-middle text-xs font-semibold text-chefi">Sample</span>
+export const SampleTag = () => <span className="rounded-md bg-chefi-wash px-1.5 py-0.5 align-middle text-[11px] font-semibold text-chefi/80">Sample</span>
 
 export const input = 'h-12 w-full rounded-xl border border-chefi/25 bg-white px-4 text-base text-chefi-ink placeholder:text-chefi-ink/40 focus:border-chefi focus:outline-none'
 export const label = 'mb-1.5 block text-sm font-semibold text-chefi-ink'
@@ -77,8 +98,15 @@ export function ago(ts: number) {
 }
 export const time = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-export function Banner({ role }: { role: User['role'] }) {
-  return <div className={`h-20 ${role === 'restaurant' ? 'bg-gradient-to-r from-chefi-deep to-chefi' : 'bg-gradient-to-r from-chefi via-chefi-mid to-[#7B61FF]'}`} />
+// Cover photo with a blue tint, so every banner stays on brand.
+export function Banner({ role, className = 'h-20' }: { role: User['role']; className?: string }) {
+  const src = PHOTOS[role === 'restaurant' ? 'kitchen' : 'team']
+  return (
+    <div className={`relative overflow-hidden bg-chefi ${className}`}>
+      {src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      <div className="absolute inset-0 bg-chefi/55" />
+    </div>
+  )
 }
 
 /* ---------- Phone contact: call, text, WhatsApp, copy ---------- */
@@ -90,7 +118,7 @@ export function Contact({ u, compact = false }: { u: User; compact?: boolean }) 
   if (!viewer || viewer.id === u.id) return null
   const first = u.name.split(' ')[0]
   if (!u.phone) return compact ? null : <p className="text-sm text-chefi-ink/70">No phone number yet. Send a message on Chefi.</p>
-  if (!canSeePhone(s, viewer.id, u)) return <p className="text-sm font-semibold text-chefi-ink/70">🔒 Connect with {first} to see their phone number.</p>
+  if (!canSeePhone(s, viewer.id, u)) return <p className="flex items-center gap-1.5 text-sm font-semibold text-chefi-ink/70"><Icon name="lock" className="h-4 w-4" /> Connect with {first} to see their phone number.</p>
 
   // Sample accounts use fictional numbers, so explain instead of dialing.
   const demo = (what: string) => (e: MouseEvent) => {
@@ -105,12 +133,12 @@ export function Contact({ u, compact = false }: { u: User; compact?: boolean }) 
   const b = 'inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold whitespace-nowrap transition-[transform,background-color] active:scale-95'
   return (
     <div>
-      <p className={compact ? 'text-sm font-semibold text-chefi-ink/70' : 'font-display text-2xl font-extrabold tracking-tight'}>{phoneLabel(u.phone)}</p>
+      <p className={compact ? 'text-sm font-semibold text-chefi-ink/70' : 'font-display text-xl font-bold tracking-tight'}>{phoneLabel(u.phone)}</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <a href={telLink(u.phone)} onClick={demo('calls')} className={`${b} bg-chefi text-white hover:bg-gold hover:text-chefi`}><Icon name="phone" className="h-4.5 w-4.5" /> Call</a>
+        <a href={telLink(u.phone)} onClick={demo('calls')} className={`${b} bg-chefi text-white hover:bg-chefi-deep`}><Icon name="phone" className="h-4.5 w-4.5" /> Call</a>
         <a href={smsLink(u.phone)} onClick={demo('texts')} className={`${b} bg-chefi-wash text-chefi hover:bg-chefi-soft`}><Icon name="sms" className="h-4.5 w-4.5" /> Text</a>
-        <a href={waLink(u.phone, `Hola ${first}, te escribo desde Chefi 👋`)} target="_blank" rel="noreferrer" onClick={demo('opens WhatsApp with')}
-          className={`${b} bg-[#25D366]/15 text-[#0B6B34] hover:bg-[#25D366]/25`}><Icon name="whatsapp" className="h-4.5 w-4.5" /> WhatsApp</a>
+        <a href={waLink(u.phone, `Hola ${first}, te escribo desde Chefi.`)} target="_blank" rel="noreferrer" onClick={demo('opens WhatsApp with')}
+          className={`${b} bg-chefi-wash text-chefi hover:bg-chefi-soft`}><Icon name="whatsapp" className="h-4.5 w-4.5" /> WhatsApp</a>
         {!compact && <button type="button" onClick={copy} className={`${b} text-chefi ring-1 ring-chefi/20 hover:bg-chefi-wash`}><Icon name="copy" className="h-4.5 w-4.5" /> Copy</button>}
       </div>
       {note && <p role="status" className="mt-2 text-xs font-semibold text-chefi-ink/70">{note}</p>}
@@ -118,14 +146,9 @@ export function Contact({ u, compact = false }: { u: User; compact?: boolean }) 
   )
 }
 
-export function ResumeLink({ userId, name }: { userId: string; name: string }) {
-  const [url, setUrl] = useState<string | null>(null)
-  const [missing, setMissing] = useState(false)
-  useEffect(() => {
-    let u: string | null = null
-    void resumeUrl(userId).then(r => { u = r; setUrl(r); setMissing(!r) })
-    return () => { if (u) URL.revokeObjectURL(u) }
-  }, [userId, name])
+export function ResumeLink({ userId, file }: { userId: string; file: { name: string; size: number } }) {
+  const { name } = file
+  const { url, missing } = useFileUrl('resume:' + userId, name + '|' + file.size) // a new upload gets a new link
   if (missing) return <span className="text-sm text-chefi-ink/60">Résumé saved on another device</span>
   return (
     <a href={url ?? undefined} target="_blank" rel="noreferrer" aria-disabled={!url}

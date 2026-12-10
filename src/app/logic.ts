@@ -23,6 +23,7 @@ export type User = {
   experience: Experience[]
   certs: string[]
   resume?: { name: string; size: number; type: string }
+  avatar?: number // when a profile photo was saved in this browser (also busts the cached image)
   // restaurant
   kind: string
   rating?: number // spatulas, only shown for sample restaurants until verified hires rate
@@ -49,7 +50,7 @@ export type Connection = { id: string; from: string; to: string; accepted: boole
 
 export type PostTag = 'dish' | 'tip' | 'hiring' | 'shift'
 export type Reaction = '🔥' | '👨‍🍳' | '🤤'
-export type Post = { id: string; author: string; text: string; tag: PostTag; emoji?: string; at: number; reacts: Record<string, Reaction> }
+export type Post = { id: string; author: string; text: string; tag: PostTag; photo?: boolean; at: number; reacts: Record<string, Reaction> }
 
 export type State = {
   v: 2
@@ -66,14 +67,8 @@ export const SKILLS = ['Grill', 'Pastry', 'Food safety', 'Knife skills', 'Sauces
 export const CONTRACTS: Contract[] = ['Full-time', 'Part-time', 'Weekend / events']
 export const TRIAL_VACANCIES = 2
 export const PERKS = ['Family meal', 'Tips shared', 'Transport at night', 'Training plan', 'Uniform included', 'Two days off in a row']
-export const TAGS: Record<PostTag, { label: string; emoji: string; tile: string }> = {
-  dish: { label: 'Dish', emoji: '🍳', tile: 'bg-gradient-to-br from-[#FFC83D] via-[#FF9F43] to-[#FF6B4A]' },
-  tip: { label: 'Kitchen tip', emoji: '💡', tile: 'bg-gradient-to-br from-[#3343C4] to-[#0C198D]' },
-  hiring: { label: 'Hiring', emoji: '📢', tile: 'bg-gradient-to-br from-[#0C198D] via-[#3343C4] to-[#7B61FF]' },
-  shift: { label: 'Shift life', emoji: '⏱️', tile: 'bg-gradient-to-br from-[#0A1033] to-[#3343C4]' },
-}
+export const TAGS: Record<PostTag, string> = { dish: 'Dish', tip: 'Kitchen tip', hiring: 'Hiring', shift: 'Shift life' }
 export const REACTIONS: { r: Reaction; label: string }[] = [{ r: '🔥', label: 'Fire' }, { r: '👨‍🍳', label: 'Chef’s kiss' }, { r: '🤤', label: 'Yum' }]
-export const DISH_EMOJIS = ['🍳', '🥐', '🍲', '🍜', '🥩', '🧁', '🍹', '☕', '🌮', '🐟']
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
 
@@ -184,39 +179,39 @@ export function phoneLabel(phone: string) {
   return d.length === 12 && d.startsWith('57') ? `+57 ${d.slice(2, 5)} ${d.slice(5, 8)} ${d.slice(8)}` : `+${d}`
 }
 
-// One reaction per person: tapping yours again removes it, tapping another switches it.
-export function toggleReact(p: Post, userId: string, r: Reaction): Post {
+// A like is any reaction (older sample data has several kinds); tapping again removes it.
+export function toggleLike(p: Post, userId: string): Post {
   const reacts = { ...p.reacts }
-  if (reacts[userId] === r) delete reacts[userId]
-  else reacts[userId] = r
+  if (reacts[userId]) delete reacts[userId]
+  else reacts[userId] = '🔥'
   return { ...p, reacts }
 }
 
 /* ---------- Badges and kitchen level: unlocked by using the app ---------- */
 
-export type Badge = { emoji: string; label: string; hint: string; earned: boolean }
+export type Badge = { icon: 'file' | 'spark' | 'send' | 'people' | 'image' | 'trophy' | 'jobs' | 'phone' | 'chat'; label: string; hint: string; earned: boolean }
 export function badges(s: State, u: User): Badge[] {
   const conns = connectionCount(s, u.id)
   const posted = s.posts.some(p => p.author === u.id)
   if (u.role === 'pro') {
     const apps = s.apps.filter(a => a.proId === u.id)
     return [
-      { emoji: '📄', label: 'Résumé ready', hint: 'Upload your résumé', earned: !!u.resume },
-      { emoji: '🔪', label: 'Skill stack', hint: 'Add 3 or more skills', earned: u.skills.length >= 3 },
-      { emoji: '🚀', label: 'First move', hint: 'Apply to a job', earned: apps.length > 0 },
-      { emoji: '🤝', label: 'Crew builder', hint: 'Get 3 connections', earned: conns >= 3 },
-      { emoji: '🔥', label: 'On the feed', hint: 'Share a post', earned: posted },
-      { emoji: '🏆', label: 'Hired', hint: 'Get hired through Chefi', earned: apps.some(a => a.status === 'Hired') },
+      { icon: 'file', label: 'Résumé ready', hint: 'Upload your résumé', earned: !!u.resume },
+      { icon: 'spark', label: 'Skill stack', hint: 'Add 3 or more skills', earned: u.skills.length >= 3 },
+      { icon: 'send', label: 'First move', hint: 'Apply to a job', earned: apps.length > 0 },
+      { icon: 'people', label: 'Crew builder', hint: 'Get 3 connections', earned: conns >= 3 },
+      { icon: 'image', label: 'On the feed', hint: 'Share a post', earned: posted },
+      { icon: 'trophy', label: 'Hired', hint: 'Get hired through Chefi', earned: apps.some(a => a.status === 'Hired') },
     ]
   }
   const mine = new Set(s.jobs.filter(j => j.restaurantId === u.id).map(j => j.id))
   return [
-    { emoji: '📢', label: 'Now hiring', hint: 'Post a vacancy', earned: mine.size > 0 },
-    { emoji: '📞', label: 'Reachable', hint: 'Add a phone number', earned: u.phone.length >= 7 },
-    { emoji: '💬', label: 'Fast replies', hint: 'Send 3 messages', earned: s.messages.filter(m => m.from === u.id).length >= 3 },
-    { emoji: '🤝', label: 'Crew builder', hint: 'Get 3 connections', earned: conns >= 3 },
-    { emoji: '🔥', label: 'On the feed', hint: 'Share a post', earned: posted },
-    { emoji: '🏆', label: 'First hire', hint: 'Mark an applicant as Hired', earned: s.apps.some(a => mine.has(a.jobId) && a.status === 'Hired') },
+    { icon: 'jobs', label: 'Now hiring', hint: 'Post a vacancy', earned: mine.size > 0 },
+    { icon: 'phone', label: 'Reachable', hint: 'Add a phone number', earned: u.phone.length >= 7 },
+    { icon: 'chat', label: 'Fast replies', hint: 'Send 3 messages', earned: s.messages.filter(m => m.from === u.id).length >= 3 },
+    { icon: 'people', label: 'Crew builder', hint: 'Get 3 connections', earned: conns >= 3 },
+    { icon: 'image', label: 'On the feed', hint: 'Share a post', earned: posted },
+    { icon: 'trophy', label: 'First hire', hint: 'Mark an applicant as Hired', earned: s.apps.some(a => mine.has(a.jobId) && a.status === 'Hired') },
   ]
 }
 const LEVELS = { pro: ['Commis', 'Line cook', 'Sous chef', 'Head chef'], restaurant: ['New spot', 'Rising kitchen', 'Crew favorite', 'Chefi star'] }
@@ -246,7 +241,7 @@ export function seed(now = Date.now()): State {
   const a = (id: string, jobId: string, proId: string, status: AppStatus, ago: number): Application => ({ id, jobId, proId, status, createdAt: now - ago * hour })
   const m = (id: string, from: string, to: string, text: string, ago: number, read = true): Message => ({ id, from, to, text, at: now - ago * hour, read })
   const c = (id: string, from: string, to: string, accepted = true): Connection => ({ id, from, to, accepted })
-  const post = (id: string, author: string, tag: PostTag, text: string, ago: number, emoji: string | undefined, reacts: Record<string, Reaction>): Post => ({ id, author, tag, text, emoji, at: now - ago * hour, reacts })
+  const post = (id: string, author: string, tag: PostTag, text: string, ago: number, reacts: Record<string, Reaction>): Post => ({ id, author, tag, text, at: now - ago * hour, reacts })
 
   return {
     v: 2,
@@ -302,11 +297,11 @@ export function seed(now = Date.now()): State {
       m('s-m3', 's-dani', 's-fogon', 'Hello! If you ever need a chef for events or menu changes, I’m available on weekends.', 4, false),
       m('s-m4', 's-kevin', 's-arepa', '¡Hola! Is the arepa cook role ok for someone coming from prep?', 30),
       m('s-m5', 's-arepa', 's-kevin', 'Totally. We train you on the griddle the first week. Can we call you tomorrow at 10?', 28),
-      m('s-m6', 's-kevin', 's-arepa', 'Yes! My number is on my profile. Thank you 🙌', 27),
-      m('s-m7', 's-tinto', 's-sofia', 'Welcome to the team, Sofía! ☕ First shift Monday at 6am. Uniform is on us.', 90),
+      m('s-m6', 's-kevin', 's-arepa', 'Yes! My number is on my profile. Thank you!', 27),
+      m('s-m7', 's-tinto', 's-sofia', 'Welcome to the team, Sofía! First shift Monday at 6am. Uniform is on us.', 90),
       m('s-m8', 's-sofia', 's-tinto', '¡Gracias! See you Monday.', 89),
       m('s-m9', 's-mateo', 's-mar', 'Hi! I applied for the bartender shifts. I can do a test night any Friday.', 20),
-      m('s-m10', 's-mar', 's-mateo', 'Love the energy. Come Friday at 6pm and bring your shaker 🍹', 9, false),
+      m('s-m10', 's-mar', 's-mateo', 'Love the energy. Come Friday at 6pm and bring your shaker.', 9, false),
     ],
     connections: [
       c('s-c1', 's-andrea', 's-camilo'), c('s-c2', 's-andrea', 's-fogon'), c('s-c3', 's-julian', 's-dani'), c('s-c4', 's-laura', 's-valen'),
@@ -314,16 +309,16 @@ export function seed(now = Date.now()): State {
       c('s-c9', 's-camilo', 's-sofia'), c('s-c10', 's-mateo', 's-mar', false), c('s-c11', 's-dani', 's-fogon', false), c('s-c12', 's-valen', 's-andrea', false),
     ],
     posts: [
-      post('s-p1', 's-mar', 'hiring', 'We need a ceviche cook who loves fresh fish 🐟 COP 2,000,000/month, Tue–Sun, family meal and tips. Young crew, good music at prep.', 2, '🐟', { 's-mateo': '🔥', 's-andrea': '🤤' }),
-      post('s-p2', 's-julian', 'tip', 'Rest your steak about half the time you cooked it. Juicier every time 🥩 What’s your one rule on the grill?', 5, undefined, { 's-andrea': '🔥', 's-dani': '👨‍🍳', 's-kevin': '🔥', 's-brasa': '🔥' }),
-      post('s-p3', 's-laura', 'dish', 'First time laminating croissant dough at school. 27 layers, zero tears (almost) 🥐', 9, '🥐', { 's-valen': '👨‍🍳', 's-dulce': '🤤', 's-sofia': '🤤' }),
-      post('s-p4', 's-mateo', 'shift', 'Survived my first Saturday night behind the bar. 212 cocktails. Feet: gone. Heart: full 🍹', 14, '🍹', { 's-mar': '🔥', 's-camilo': '🔥' }),
-      post('s-p5', 's-fogon', 'dish', 'Family meal today: sancocho for the whole crew 🍲 Nobody works hungry here.', 20, '🍲', { 's-andrea': '🤤', 's-camilo': '🤤', 's-tinto': '👨‍🍳' }),
-      post('s-p6', 's-dani', 'tip', 'Juniors: label and date EVERYTHING. Your future self (and the health inspector) will thank you 🏷️', 26, undefined, { 's-julian': '👨‍🍳', 's-kevin': '🔥', 's-caoba': '👨‍🍳' }),
-      post('s-p7', 's-nube', 'dish', 'New bowl on the menu: ajiaco ramen. Potato broth, guascas, chicken and capers. Would you try it? 🍜', 33, '🍜', { 's-valen': '🤤', 's-laura': '🤤' }),
-      post('s-p8', 's-kevin', 'shift', 'Six months ago I only washed dishes. Today the chef let me run prep alone. Small wins 💪', 40, undefined, { 's-dani': '🔥', 's-arepa': '🔥', 's-andrea': '👨‍🍳' }),
-      post('s-p9', 's-arepa', 'hiring', 'Late-night arepa crew wanted 🌙 Thu–Mon, COP 1,500,000/month, transport home included.', 52, '🌮', { 's-kevin': '🔥' }),
-      post('s-p10', 's-sofia', 'shift', 'Got the barista job at Café Tinto & Pan ☕ I saw the pay and the hours before I applied. First shift Monday!', 88, '☕', { 's-tinto': '👨‍🍳', 's-camilo': '🔥', 's-laura': '🔥' }),
+      post('s-p1', 's-mar', 'hiring', 'Looking for a ceviche cook who loves fresh fish. COP 2,000,000/month, Tue–Sun, family meal and tips. Young crew, good music at prep.', 2, { 's-mateo': '🔥', 's-andrea': '🤤' }),
+      post('s-p2', 's-julian', 'tip', 'Rest your steak about half the time you cooked it. Juicier every time. What’s your one rule on the grill?', 5, { 's-andrea': '🔥', 's-dani': '👨‍🍳', 's-kevin': '🔥', 's-brasa': '🔥' }),
+      post('s-p3', 's-laura', 'dish', 'First time laminating croissant dough at school. 27 layers, zero tears (almost). This one didn’t make it home.', 9, { 's-valen': '👨‍🍳', 's-dulce': '🤤', 's-sofia': '🤤' }),
+      post('s-p4', 's-mateo', 'shift', 'Survived my first Saturday night behind the bar. 212 cocktails. Feet: gone. Heart: full.', 14, { 's-mar': '🔥', 's-camilo': '🔥' }),
+      post('s-p5', 's-fogon', 'dish', 'Family meal today: sancocho for the whole crew. Nobody works hungry here.', 20, { 's-andrea': '🤤', 's-camilo': '🤤', 's-tinto': '👨‍🍳' }),
+      post('s-p6', 's-dani', 'tip', 'Juniors: label and date everything. Your future self (and the health inspector) will thank you.', 26, { 's-julian': '👨‍🍳', 's-kevin': '🔥', 's-caoba': '👨‍🍳' }),
+      post('s-p7', 's-nube', 'dish', 'New bowl on the menu: ajiaco ramen. Potato broth, guascas, chicken and capers. Would you try it?', 33, { 's-valen': '🤤', 's-laura': '🤤' }),
+      post('s-p8', 's-kevin', 'shift', 'Six months ago I only washed dishes. Today the chef let me run prep alone. Small wins.', 40, { 's-dani': '🔥', 's-arepa': '🔥', 's-andrea': '👨‍🍳' }),
+      post('s-p9', 's-arepa', 'hiring', 'Late-night arepa crew wanted. Thu–Mon, COP 1,500,000/month, transport home included.', 52, { 's-kevin': '🔥' }),
+      post('s-p10', 's-sofia', 'shift', 'Got the barista job at Café Tinto & Pan. I saw the pay and the hours before I applied. First shift Monday!', 88, { 's-tinto': '👨‍🍳', 's-camilo': '🔥', 's-laura': '🔥' }),
     ],
   }
 }

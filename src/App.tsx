@@ -4,7 +4,7 @@ import { AppShell } from './app/Shell'
 import { useHash } from './app/store'
 import { ConfettiLayer, FlipToast, useEasterEgg } from './ui'
 
-const APP = ['', 'join', 'join-pro', 'join-restaurant', 'me', 'jobs', 'post', 'network', 'messages']
+const APP = ['', 'credits', 'join', 'join-pro', 'join-restaurant', 'me', 'jobs', 'post', 'network', 'messages']
 const isApp = (h: string) => APP.includes(h) || /^(p|job|chat)-./.test(h)
 
 export default function App() {

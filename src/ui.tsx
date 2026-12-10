@@ -38,9 +38,9 @@ export function Logo({ className = '', href = '#top' }: { className?: string; hr
 // Buttons: squish on press (active:scale), gold on hover for the main CTA.
 export const btn = {
   base: 'inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold whitespace-nowrap transition-[transform,background-color,color] duration-150 active:scale-95 cursor-pointer',
-  primary: 'bg-chefi text-white hover:bg-gold hover:text-chefi',
+  primary: 'bg-chefi text-white hover:bg-chefi-deep',
   outline: 'border-2 border-chefi text-chefi hover:bg-chefi-wash',
-  light: 'bg-white text-chefi hover:bg-gold',
+  light: 'bg-white text-chefi hover:bg-chefi-wash',
   ghost: 'border-2 border-white/80 text-white hover:bg-white/10',
 }
 
