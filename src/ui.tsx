@@ -19,7 +19,7 @@ export function Spatula({ className = '', stroke }: { className?: string; stroke
   )
 }
 
-export function Logo({ className = '' }: { className?: string }) {
+export function Logo({ className = '', href = '#top' }: { className?: string; href?: string }) {
   const clicks = useRef<number[]>([])
   const onClick = () => {
     const now = Date.now()
@@ -27,7 +27,7 @@ export function Logo({ className = '' }: { className?: string }) {
     if (clicks.current.length >= 5) { clicks.current = []; flipAll() }
   }
   return (
-    <a href="#top" onClick={onClick} aria-label="Chefi, back to top"
+    <a href={href} onClick={onClick} aria-label="Chefi home"
       className={`inline-flex items-end font-display font-extrabold leading-none tracking-[-0.04em] ${className}`}>
       <span>CHEF</span>
       <Spatula className="ml-[0.06em] -mb-[0.16em] h-[1.3em] w-auto" />
@@ -184,25 +184,4 @@ export function useEasterEgg() {
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
   }, [])
-}
-
-// Small spatula that trails the mouse. Desktop pointer only, never with reduced motion.
-export function CursorSpatula() {
-  const reduce = useReducedMotion()
-  const [on, setOn] = useState(false)
-  const x = useSpring(-100, { stiffness: 350, damping: 30 })
-  const y = useSpring(-100, { stiffness: 350, damping: 30 })
-  useEffect(() => {
-    if (reduce || !window.matchMedia('(pointer: fine)').matches) return
-    setOn(true)
-    const move = (e: PointerEvent) => { x.set(e.clientX + 14); y.set(e.clientY + 10) }
-    window.addEventListener('pointermove', move)
-    return () => window.removeEventListener('pointermove', move)
-  }, [reduce, x, y])
-  if (!on) return null
-  return (
-    <motion.div className="pointer-events-none fixed left-0 top-0 z-[80] text-gold drop-shadow" style={{ x, y, rotate: 25 }} aria-hidden="true">
-      <Spatula className="h-7 w-auto" stroke="#0C198D" />
-    </motion.div>
-  )
 }

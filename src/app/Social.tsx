@@ -1,0 +1,375 @@
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { btn, Spatula } from '../ui'
+import { MiniRating } from '../sections/Hero'
+import { CONTRACTS, SKILLS, connectionBetween, connectionCount, payLabel, threads, waLink, type Contract, type Experience, type User } from './logic'
+import {
+  useStore, me, userById, updateUser, connect, acceptConnection, removeConnection, send, markRead,
+  saveResume, removeResume, RESUME_MAX, go,
+} from './store'
+import { Avatar, Card, Icon, SampleTag, ResumeLink, chip, input, label, ago, time } from './kit'
+import { NotFound } from './Shell'
+
+/* ---------- Connect button: Connect → Pending → Accept → Connected ---------- */
+
+function ConnectButton({ other }: { other: User }) {
+  const s = useStore()
+  const u = me(s)!
+  const c = connectionBetween(s, u.id, other.id)
+  const cls = `${btn.base} h-11`
+  if (!c) return <button onClick={() => connect(u.id, other.id)} className={`${cls} ${btn.primary}`}><Icon name="plus" className="h-5 w-5" /> Connect</button>
+  if (c.accepted) return <span className={`${cls} ${btn.outline} cursor-default`}><Icon name="check" className="h-5 w-5" /> Connected</span>
+  if (c.to === u.id) return <button onClick={() => acceptConnection(c.id)} className={`${cls} ${btn.primary}`}>Accept request</button>
+  return <button onClick={() => removeConnection(c.id)} className={`${cls} ${btn.outline}`} title="Withdraw request">Pending</button>
+}
+
+/* ---------- Public profile ---------- */
+
+export function ProfileView({ id }: { id: string }) {
+  const s = useStore()
+  const u = me(s)!
+  const p = userById(id, s)
+  if (!p) return <NotFound />
+  const self = p.id === u.id
+  const jobs = s.jobs.filter(j => j.restaurantId === p.id && j.open)
+  const canSeeResume = self || u.role === 'restaurant'
+
+  return (
+    <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="space-y-4">
+        <Card className="overflow-hidden">
+          <div className="relative h-32 bg-gradient-to-r from-chefi to-chefi-mid">
+            {[8, 30, 52, 74, 92].map((x, i) => (
+              <span key={x} className="absolute top-3 text-white/10" style={{ left: `${x}%`, rotate: `${i % 2 ? 20 : -15}deg` }}><Spatula className="h-24 w-auto" /></span>
+            ))}
+          </div>
+          <div className="px-6 pb-6">
+            <div className="relative -mt-14"><Avatar u={p} size="h-28 w-28 text-3xl" ring /></div>
+            <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h1 className="font-display text-3xl font-extrabold tracking-tight">{p.name} {p.sample && <SampleTag />}</h1>
+                <p className="text-lg text-chefi-ink/80">{p.role === 'pro' ? `${p.headline || 'Professional'} · ${p.years} ${p.years === 1 ? 'year' : 'years'} in kitchens` : p.kind || 'Restaurant'}</p>
+                <p className="mt-1 flex items-center gap-1 text-chefi-ink/60"><Icon name="pin" className="h-4 w-4" /> {p.city} · <b className="text-chefi">{connectionCount(s, p.id)} connections</b></p>
+                {p.role === 'pro' && p.availability.length > 0 && <p className="mt-2 inline-block rounded-full bg-chefi-wash px-3 py-1 text-sm font-semibold text-chefi">Open to work · {p.availability.join(', ')}</p>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {self ? <a href="#me" className={`${btn.base} ${btn.primary} h-11`}>Edit profile</a> : (
+                  <>
+                    <ConnectButton other={p} />
+                    <a href={`#chat-${p.id}`} className={`${btn.base} ${btn.outline} h-11`}><Icon name="chat" className="h-5 w-5" /> Message</a>
+                  </>
+                )}
+              </div>
+            </div>
+            {!self && p.phone && <a href={waLink(p.phone)} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-chefi underline">Open WhatsApp</a>}
+          </div>
+        </Card>
+
+        <Card className="p-6">
+          <h2 className="font-display text-xl font-extrabold">About</h2>
+          <p className="mt-2 whitespace-pre-line text-chefi-ink/80">{p.about || (self ? 'Tell kitchens about yourself in Edit profile.' : 'No description yet.')}</p>
+        </Card>
+
+        {p.role === 'pro' ? (
+          <>
+            <Card className="p-6">
+              <h2 className="font-display text-xl font-extrabold">Experience</h2>
+              {p.experience.length ? (
+                <ul className="mt-3 space-y-4">
+                  {p.experience.map((x, i) => (
+                    <li key={i} className="flex gap-3">
+                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-chefi-wash text-chefi"><Icon name="jobs" /></span>
+                      <span><b className="block">{x.role}</b><span className="text-chefi-ink/70">{x.place} · {x.years} {x.years === 1 ? 'year' : 'years'}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-chefi-ink/60">No experience added yet.</p>}
+            </Card>
+            <Card className="p-6">
+              <h2 className="font-display text-xl font-extrabold">Skills</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {p.skills.length ? p.skills.map(k => <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-chefi px-3 py-1.5 text-sm font-bold text-white"><Spatula className="h-3.5 w-auto text-gold" /> {k}</span>)
+                  : <p className="text-chefi-ink/60">No skills added yet.</p>}
+              </div>
+              {p.certs.length > 0 && (
+                <>
+                  <h3 className="mt-5 font-bold">Certifications</h3>
+                  <ul className="mt-2 space-y-1">{p.certs.map(c => <li key={c} className="text-chefi-ink/80">{c} <span className="text-xs text-chefi-ink/50">(verification with training partners is planned)</span></li>)}</ul>
+                </>
+              )}
+            </Card>
+          </>
+        ) : (
+          <Card className="p-6">
+            <h2 className="font-display text-xl font-extrabold">Open vacancies</h2>
+            {jobs.length ? (
+              <ul className="mt-3 divide-y divide-chefi/10">
+                {jobs.map(j => (
+                  <li key={j.id}><a href={`#job-${j.id}`} className="flex justify-between gap-3 py-3 hover:underline">
+                    <b>{j.role}</b><span className="text-sm text-chefi-ink/70">{payLabel(j)}</span>
+                  </a></li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-chefi-ink/60">No open vacancies right now.</p>}
+          </Card>
+        )}
+      </div>
+
+      <aside className="space-y-4">
+        {p.role === 'pro' ? (
+          <Card className="p-5">
+            <h2 className="font-display text-lg font-extrabold">Résumé</h2>
+            {p.resume ? (canSeeResume ? <div className="mt-3"><ResumeLink userId={p.id} name={p.resume.name} /></div> : <p className="mt-2 text-sm text-chefi-ink/70">Visible to restaurants.</p>)
+              : <p className="mt-2 text-sm text-chefi-ink/70">{self ? <a href="#me" className="font-semibold text-chefi underline">Upload your résumé</a> : 'No résumé uploaded.'}</p>}
+          </Card>
+        ) : (
+          <Card className="p-5">
+            <h2 className="font-display text-lg font-extrabold">Spatula Rating</h2>
+            {p.rating ? <div className="mt-2"><MiniRating value={p.rating} /><p className="mt-2 text-xs text-chefi-ink/60">Sample rating.</p></div>
+              : <p className="mt-2 text-sm text-chefi-ink/70">No ratings yet. Only verified hires who worked 15+ days can rate.</p>}
+          </Card>
+        )}
+        <Card className="p-5">
+          <h2 className="font-display text-lg font-extrabold">Contact</h2>
+          <p className="mt-2 text-sm text-chefi-ink/70">{p.phone ? `WhatsApp: +${p.phone}` : 'Message through Chefi.'}</p>
+        </Card>
+      </aside>
+    </div>
+  )
+}
+
+/* ---------- Edit profile + résumé upload ---------- */
+
+export function EditProfile() {
+  const s = useStore()
+  const u = me(s)!
+  const [f, setF] = useState(() => ({ name: u.name, city: u.city, headline: u.headline, kind: u.kind, years: String(u.years), phone: u.phone, about: u.about }))
+  const [skills, setSkills] = useState(u.skills)
+  const [avail, setAvail] = useState<Contract[]>(u.availability)
+  const [exp, setExp] = useState<Experience[]>(u.experience)
+  const [certs, setCerts] = useState(u.certs.join('\n'))
+  const [newExp, setNewExp] = useState({ role: '', place: '', years: '1' })
+  const [msg, setMsg] = useState('')
+  const [fileMsg, setFileMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const pro = u.role === 'pro'
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
+  const toggle = <T,>(arr: T[], x: T) => (arr.includes(x) ? arr.filter(y => y !== x) : [...arr, x])
+
+  const save = (e: FormEvent) => {
+    e.preventDefault()
+    if (f.name.trim().length < 2 || f.city.trim().length < 2) return setMsg('Name and city are required.')
+    updateUser(u.id, {
+      name: f.name.trim().slice(0, 80), city: f.city.trim().slice(0, 60), headline: f.headline.trim().slice(0, 60), kind: f.kind.trim().slice(0, 60),
+      years: Math.max(0, Math.min(60, Number(f.years) || 0)), phone: f.phone.replace(/\D/g, '').slice(0, 15), about: f.about.trim().slice(0, 1500),
+      skills, availability: avail, experience: exp, certs: certs.split('\n').map(c => c.trim()).filter(Boolean).slice(0, 10),
+    })
+    setMsg('Saved ✓')
+    setTimeout(() => go(`p-${u.id}`), 500)
+  }
+
+  const upload = async (file?: File) => {
+    if (!file) return
+    setBusy(true)
+    setFileMsg((await saveResume(u.id, file)) ?? 'Résumé uploaded ✓')
+    setBusy(false)
+  }
+
+  const addExp = () => {
+    if (!newExp.role.trim() || !newExp.place.trim()) return
+    setExp([...exp, { role: newExp.role.trim().slice(0, 60), place: newExp.place.trim().slice(0, 60), years: Math.max(0, Math.min(60, Number(newExp.years) || 0)) }])
+    setNewExp({ role: '', place: '', years: '1' })
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      {pro && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="font-display text-2xl font-extrabold">Your résumé</h2>
+          <p className="text-chefi-ink/70">Restaurants see it when you apply or when they find you in talent search.</p>
+          <label onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); void upload(e.dataTransfer.files[0]) }}
+            className="mt-4 flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-chefi/30 bg-chefi-wash p-8 text-center hover:border-chefi">
+            <Icon name="upload" className="h-10 w-10 text-chefi" />
+            <b className="text-chefi">{busy ? 'Uploading…' : 'Drop your résumé here or tap to choose'}</b>
+            <span className="text-sm text-chefi-ink/60">PDF, Word or photo · up to {RESUME_MAX / 1024 / 1024} MB</span>
+            <input type="file" className="sr-only" accept=".pdf,.doc,.docx,image/png,image/jpeg" onChange={e => void upload(e.target.files?.[0])} />
+          </label>
+          {fileMsg && <p className="mt-3 text-sm font-semibold text-chefi" role="status">{fileMsg}</p>}
+          {u.resume && (
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <ResumeLink userId={u.id} name={u.resume.name} />
+              <span className="text-sm text-chefi-ink/60">{Math.ceil(u.resume.size / 1024)} KB</span>
+              <button onClick={() => { void removeResume(u.id); setFileMsg('Résumé removed.') }} className="text-sm font-semibold text-chefi-ink/70 underline">Remove</button>
+            </div>
+          )}
+        </Card>
+      )}
+
+      <Card className="p-6 sm:p-8">
+        <h1 className="font-display text-2xl font-extrabold">Edit {pro ? 'profile' : 'restaurant page'}</h1>
+        <form onSubmit={save} className="mt-5 grid gap-4 sm:grid-cols-2" noValidate>
+          <div><label htmlFor="e-name" className={label}>{pro ? 'Name' : 'Restaurant name'}</label><input id="e-name" className={input} value={f.name} onChange={set('name')} /></div>
+          <div><label htmlFor="e-city" className={label}>City</label><input id="e-city" className={input} value={f.city} onChange={set('city')} /></div>
+          {pro ? (
+            <>
+              <div><label htmlFor="e-head" className={label}>Your role</label><input id="e-head" className={input} value={f.headline} onChange={set('headline')} placeholder="Line cook, sous chef, waiter…" list="roles" />
+                <datalist id="roles">{['Line cook', 'Sous chef', 'Chef de partie', 'Pastry chef', 'Kitchen assistant', 'Waiter', 'Barista', 'Bartender', 'Culinary student'].map(r => <option key={r} value={r} />)}</datalist></div>
+              <div><label htmlFor="e-years" className={label}>Years in kitchens</label><input id="e-years" type="number" min={0} max={60} className={input} value={f.years} onChange={set('years')} /></div>
+            </>
+          ) : (
+            <div><label htmlFor="e-kind" className={label}>Type of place</label><input id="e-kind" className={input} value={f.kind} onChange={set('kind')} placeholder="Restaurant, café, bakery, hotel…" /></div>
+          )}
+          <div><label htmlFor="e-phone" className={label}>WhatsApp number</label><input id="e-phone" className={input} inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="57 300 123 4567" /></div>
+          <div className="sm:col-span-2"><label htmlFor="e-about" className={label}>About</label>
+            <textarea id="e-about" rows={4} className={`${input} h-auto py-3`} value={f.about} onChange={set('about')} placeholder={pro ? 'What you cook, how you work, what you want next.' : 'Your kitchen, your team, what makes it a good place to work.'} /></div>
+
+          {pro && (
+            <>
+              <fieldset className="sm:col-span-2"><legend className={label}>Skills</legend>
+                <div className="flex flex-wrap gap-2">{SKILLS.map(k => <button type="button" key={k} aria-pressed={skills.includes(k)} onClick={() => setSkills(toggle(skills, k))} className={chip(skills.includes(k))}>{k}</button>)}</div></fieldset>
+              <fieldset className="sm:col-span-2"><legend className={label}>Open to</legend>
+                <div className="flex flex-wrap gap-2">{CONTRACTS.map(c => <button type="button" key={c} aria-pressed={avail.includes(c)} onClick={() => setAvail(toggle(avail, c))} className={chip(avail.includes(c))}>{c}</button>)}</div></fieldset>
+              <fieldset className="sm:col-span-2"><legend className={label}>Experience</legend>
+                <ul className="space-y-2">
+                  {exp.map((x, i) => (
+                    <li key={i} className="flex items-center justify-between gap-3 rounded-xl bg-chefi-wash px-4 py-2">
+                      <span><b>{x.role}</b> · {x.place} · {x.years} yrs</span>
+                      <button type="button" onClick={() => setExp(exp.filter((_, k) => k !== i))} className="text-sm font-semibold text-chefi-ink/70 underline">Remove</button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_90px_auto]">
+                  <input aria-label="Role" className={input} placeholder="Role" value={newExp.role} onChange={e => setNewExp({ ...newExp, role: e.target.value })} />
+                  <input aria-label="Place" className={input} placeholder="Restaurant" value={newExp.place} onChange={e => setNewExp({ ...newExp, place: e.target.value })} />
+                  <input aria-label="Years" type="number" min={0} className={input} value={newExp.years} onChange={e => setNewExp({ ...newExp, years: e.target.value })} />
+                  <button type="button" onClick={addExp} className={`${btn.base} ${btn.outline}`}>Add</button>
+                </div>
+              </fieldset>
+              <div className="sm:col-span-2"><label htmlFor="e-certs" className={label}>Certifications (one per line)</label>
+                <textarea id="e-certs" rows={2} className={`${input} h-auto py-3`} value={certs} onChange={e => setCerts(e.target.value)} placeholder="Food handling course" /></div>
+            </>
+          )}
+          {msg && <p className="text-sm font-semibold text-chefi sm:col-span-2" role="status">{msg}</p>}
+          <div className="flex gap-3 sm:col-span-2">
+            <button className={`${btn.base} ${btn.primary}`}>Save profile</button>
+            <a href={`#p-${u.id}`} className={`${btn.base} ${btn.outline}`}>View profile</a>
+          </div>
+        </form>
+      </Card>
+    </div>
+  )
+}
+
+/* ---------- Network ---------- */
+
+export function Network() {
+  const s = useStore()
+  const u = me(s)!
+  const incoming = s.connections.filter(c => c.to === u.id && !c.accepted)
+  const mine = s.connections.filter(c => c.accepted && (c.from === u.id || c.to === u.id)).map(c => userById(c.from === u.id ? c.to : c.from, s)).filter(Boolean) as User[]
+  // sent-but-pending requests stay listed so the button can show Pending (tap again to withdraw)
+  const suggestions = s.users.filter(x => { const c = x.id !== u.id && connectionBetween(s, u.id, x.id); return x.id !== u.id && (!c || (!c.accepted && c.from === u.id)) }).sort((a, b) => Number(a.city !== u.city) - Number(b.city !== u.city)).slice(0, 6)
+
+  const person = (p: User, action: ReactNode) => (
+    <li key={p.id} className="flex items-center gap-3 border-b border-chefi/10 py-3 last:border-0">
+      <a href={`#p-${p.id}`}><Avatar u={p} /></a>
+      <a href={`#p-${p.id}`} className="min-w-0 flex-1 hover:underline"><b className="block truncate">{p.name}</b><span className="text-sm text-chefi-ink/60">{p.role === 'pro' ? p.headline : p.kind} · {p.city}</span></a>
+      {action}
+    </li>
+  )
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-4">
+      {incoming.length > 0 && (
+        <Card className="p-6">
+          <h1 className="font-display text-xl font-extrabold">Invitations ({incoming.length})</h1>
+          <ul className="mt-2">{incoming.map(c => { const p = userById(c.from, s); return p && person(p, (
+            <span className="flex gap-2"><button onClick={() => removeConnection(c.id)} className={`${btn.base} ${btn.outline} h-10 px-4`}>Ignore</button><button onClick={() => acceptConnection(c.id)} className={`${btn.base} ${btn.primary} h-10 px-4`}>Accept</button></span>)) })}</ul>
+        </Card>
+      )}
+      <Card className="p-6">
+        <h2 className="font-display text-xl font-extrabold">People and kitchens you may know</h2>
+        <ul className="mt-2">{suggestions.map(p => person(p, <ConnectButton other={p} />))}</ul>
+        {!suggestions.length && <p className="mt-2 text-chefi-ink/60">You’re connected with everyone here.</p>}
+      </Card>
+      <Card className="p-6">
+        <h2 className="font-display text-xl font-extrabold">Your connections ({mine.length})</h2>
+        {mine.length ? <ul className="mt-2">{mine.map(p => person(p, <a href={`#chat-${p.id}`} className={`${btn.base} ${btn.primary} h-10 px-4`}>Message</a>))}</ul>
+          : <p className="mt-2 text-chefi-ink/60">Connect with cooks and kitchens to grow your network.</p>}
+      </Card>
+    </div>
+  )
+}
+
+/* ---------- Messages ---------- */
+
+export function Messages({ other }: { other: string }) {
+  const s = useStore()
+  const u = me(s)!
+  const list = threads(s.messages, u.id)
+  const o = other ? userById(other, s) : undefined
+  const convo = o ? s.messages.filter(m => (m.from === u.id && m.to === o.id) || (m.from === o.id && m.to === u.id)) : []
+  const [text, setText] = useState('')
+  const end = useRef<HTMLDivElement>(null)
+
+  useEffect(() => { if (o) markRead(u.id, o.id) }, [o, u.id, convo.length])
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [convo.length, other])
+
+  const submit = (e: FormEvent) => { e.preventDefault(); if (o) { send(u.id, o.id, text); setText('') } }
+
+  return (
+    <Card className="grid h-[calc(100svh-11rem)] min-h-[480px] overflow-hidden md:h-[calc(100svh-8rem)] md:grid-cols-[320px_minmax(0,1fr)]">
+      <aside className={`border-r border-chefi/10 ${o ? 'hidden md:block' : ''} overflow-y-auto`}>
+        <h1 className="border-b border-chefi/10 p-4 font-display text-xl font-extrabold">Messages</h1>
+        {list.length ? list.map(t => {
+          const p = userById(t.other, s)
+          return p ? (
+            <a key={t.other} href={`#chat-${p.id}`} className={`flex items-center gap-3 border-b border-chefi/10 p-4 hover:bg-chefi-wash ${t.other === other ? 'bg-chefi-wash' : ''}`}>
+              <Avatar u={p} size="h-11 w-11 text-sm" />
+              <span className="min-w-0 flex-1">
+                <span className="flex justify-between gap-2"><b className="truncate">{p.name}</b><span className="shrink-0 text-xs text-chefi-ink/50">{ago(t.last.at)}</span></span>
+                <span className={`block truncate text-sm ${t.unread ? 'font-bold text-chefi-ink' : 'text-chefi-ink/60'}`}>{t.last.from === u.id ? 'You: ' : ''}{t.last.text}</span>
+              </span>
+              {t.unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-xs font-bold text-chefi">{t.unread}</span>}
+            </a>
+          ) : null
+        }) : <p className="p-6 text-chefi-ink/60">No conversations yet. Message a {u.role === 'pro' ? 'restaurant from a job post' : 'professional from Find talent'}.</p>}
+      </aside>
+
+      <section className={`flex min-h-0 flex-col ${o ? '' : 'hidden md:flex'}`}>
+        {o ? (
+          <>
+            <header className="flex items-center gap-3 border-b border-chefi/10 p-4">
+              <a href="#messages" className="md:hidden" aria-label="Back to conversations"><Icon name="back" /></a>
+              <a href={`#p-${o.id}`} className="flex min-w-0 flex-1 items-center gap-3 hover:underline">
+                <Avatar u={o} size="h-10 w-10 text-sm" />
+                <span className="min-w-0"><b className="block truncate">{o.name} {o.sample && <SampleTag />}</b><span className="text-sm text-chefi-ink/60">{o.role === 'pro' ? o.headline : o.kind}</span></span>
+              </a>
+              {o.phone && <a href={waLink(o.phone)} target="_blank" rel="noreferrer" className={`${btn.base} ${btn.outline} h-10 px-4`}>WhatsApp</a>}
+            </header>
+            <div className="flex-1 space-y-2 overflow-y-auto bg-chefi-wash/50 p-4" aria-live="polite">
+              {convo.length ? convo.map(m => (
+                <div key={m.id} className={`flex ${m.from === u.id ? 'justify-end' : 'justify-start'}`}>
+                  <p className={`max-w-[80%] rounded-2xl px-4 py-2 ${m.from === u.id ? 'rounded-br-md bg-chefi text-white' : 'rounded-bl-md bg-white ring-1 ring-chefi/10'}`}>
+                    <span className="whitespace-pre-wrap">{m.text}</span>
+                    <span className={`mt-0.5 block text-right text-[11px] ${m.from === u.id ? 'text-chefi-soft' : 'text-chefi-ink/50'}`}>{time(m.at)}</span>
+                  </p>
+                </div>
+              )) : <p className="py-10 text-center text-chefi-ink/60">Say hello to {o.name}. Ask about the shift, the team or the kitchen.</p>}
+              {o.sample && convo.length > 0 && <p className="pt-2 text-center text-xs text-chefi-ink/50">Sample account: switch to it from your profile menu to reply.</p>}
+              <div ref={end} />
+            </div>
+            <form onSubmit={submit} className="flex gap-2 border-t border-chefi/10 p-3">
+              <label htmlFor="msg" className="sr-only">Message</label>
+              <input id="msg" className={input} value={text} onChange={e => setText(e.target.value)} placeholder="Write a message…" autoComplete="off" maxLength={2000} />
+              <button className={`${btn.base} ${btn.primary} px-4`} aria-label="Send"><Icon name="send" className="h-5 w-5" /></button>
+            </form>
+          </>
+        ) : (
+          <div className="grid flex-1 place-items-center p-8 text-center text-chefi-ink/60">
+            <div><Spatula className="mx-auto h-14 w-auto text-chefi" /><p className="mt-3">Pick a conversation.</p></div>
+          </div>
+        )}
+      </section>
+    </Card>
+  )
+}
