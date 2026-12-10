@@ -148,7 +148,7 @@ export function Hero() {
           <motion.div style={{ y: y2 }} className="absolute top-[42%] -right-1 hidden sm:block lg:-right-6">
             <div className={`${chip} floaty-2 flex items-center gap-2`}><Spatula className="h-5 w-auto text-gold" stroke="#0C198D" />{hero.floating[1]}</div>
           </motion.div>
-          <motion.div style={{ y: y3 }} className="absolute bottom-16 left-0 hidden sm:block lg:-left-4"><div className={`${chip} floaty-3 bg-gold`}>{hero.floating[2]} ✓</div></motion.div>
+          <motion.div style={{ y: y3 }} className="absolute bottom-16 left-0 hidden sm:block lg:-left-4"><div className={`${chip.replace("bg-white", "bg-gold")} floaty-3`}>{hero.floating[2]} ✓</div></motion.div>
           <p className="mt-5 text-center text-xs font-medium text-chefi-soft">{hero.previewNote}</p>
         </div>
       </div>

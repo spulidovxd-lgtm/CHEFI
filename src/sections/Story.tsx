@@ -4,7 +4,7 @@ import {
 } from 'framer-motion'
 import { problem, twoSides, rating, transparency, talent, hero } from '../content'
 import { CountUp, Reveal, SectionHead, Spatula, Tilt, fireConfetti } from '../ui'
-import { JobCard, Phone } from './Hero'
+import { JobCard, MiniRating, Phone } from './Hero'
 
 /* ---------- Problem: the turnover cycle spins faster while you scroll ---------- */
 
@@ -30,8 +30,8 @@ function TurnoverCycle() {
         <circle cx="50" cy="50" r="48" fill="none" stroke="#0C198D" strokeOpacity=".18" strokeWidth="1.2" strokeDasharray="3 3" />
       </svg>
       <motion.div className="absolute inset-[10%]" style={{ rotate: angle }}>
-        <span className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 rotate-90 text-chefi">
-          <Spatula className="h-10 w-auto" />
+        <span className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 rotate-90 text-gold drop-shadow-md">
+          <Spatula className="h-16 w-auto" stroke="#0C198D" />
         </span>
       </motion.div>
       {nodes.map(n => (
@@ -96,6 +96,7 @@ function RestaurantScreen() {
   const cands = [
     { i: 'AM', role: 'Line cook · 4 yrs', skills: ['Grill', 'Food safety'] },
     { i: 'JR', role: 'Line cook · 2 yrs', skills: ['Knife skills', 'Sauces'] },
+    { i: 'LS', role: 'Culinary student', skills: ['Bakery', 'Food safety'] },
   ]
   return (
     <div className="space-y-2 px-3.5 pt-2">
@@ -139,7 +140,10 @@ export function TwoSides() {
   const isR = side === 'restaurant'
   const data = isR ? twoSides.restaurant : twoSides.worker
   const onKey = (e: KeyboardEvent) => {
-    if (['ArrowLeft', 'ArrowRight'].includes(e.key)) { e.preventDefault(); setSide(isR ? 'worker' : 'restaurant') }
+    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+    e.preventDefault()
+    setSide(isR ? 'worker' : 'restaurant')
+    e.currentTarget.querySelectorAll<HTMLElement>('[role=radio]')[isR ? 1 : 0]?.focus()
   }
   return (
     <section id="how" className={`band transition-colors duration-500 ${isR ? 'bg-chefi text-white' : 'bg-chefi-wash text-chefi-ink'}`}>
@@ -267,13 +271,13 @@ export function SpatulaRating() {
                       aria-label={`${n} spatula${n > 1 ? 's' : ''}: ${rating.reactions[n]}`}
                       tabIndex={value ? (value === n ? 0 : -1) : n === 1 ? 0 : -1}
                       onClick={() => pick(n)} onMouseEnter={() => setHover(n)}
-                      className="grid h-20 w-12 place-items-center rounded-2xl transition-colors hover:bg-white/10 sm:h-24 sm:w-14">
+                      className="grid h-24 w-12 place-items-center rounded-2xl transition-colors hover:bg-white/10 sm:h-28 sm:w-16">
                       <motion.span key={on ? `on-${n}-${value}` : `off-${n}`}
                         initial={on ? { rotate: -180, y: -16, scale: 0.6 } : false}
                         animate={{ rotate: 0, y: 0, scale: 1 }}
                         transition={{ type: 'spring', stiffness: 420, damping: 14, delay: on && !hover ? (n - 1) * 0.06 : 0 }}
                         className={on ? 'text-gold' : 'text-white/25'}>
-                        <Spatula className="h-14 w-auto sm:h-16" stroke={on ? '#070D4D' : undefined} />
+                        <Spatula className="h-16 w-auto sm:h-20" stroke={on ? '#070D4D' : undefined} />
                       </motion.span>
                     </button>
                   )
@@ -283,6 +287,10 @@ export function SpatulaRating() {
             <p className="mt-6 text-sm text-chefi-soft" aria-live="polite">
               {value ? `You gave ${value} spatula${value > 1 ? 's' : ''}. ${rating.reactions[value]}` : 'Tap a spatula to rate. Try 5.'}
             </p>
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-sm">
+              <span className="text-chefi-soft">Average from verified hires (sample)</span>
+              <MiniRating value={4.6} light />
+            </div>
           </Tilt>
         </Reveal>
       </div>
@@ -323,7 +331,7 @@ export function Transparency() {
         <SectionHead title={transparency.title} sub={transparency.sub} />
         <Reveal>
           <div ref={ref} className="relative rounded-[28px] bg-white p-6 shadow-[0_24px_60px_-28px_rgba(7,13,77,.45)] ring-1 ring-chefi/10 sm:p-8">
-            <div className="mb-2 flex items-center gap-3">
+            <div className="mt-6 mb-2 flex items-center gap-3 sm:mt-0">
               <span className="grid h-11 w-11 place-items-center rounded-xl bg-chefi font-display font-extrabold text-white">FC</span>
               <div><p className="font-bold">Line cook</p><p className="text-sm text-chefi-ink/60">Fogón Central · sample post</p></div>
             </div>
@@ -385,7 +393,7 @@ export function Talent() {
               ))}
             </div>
             <div className="px-6 pb-7">
-              <div className="-mt-11 grid h-22 w-22 place-items-center rounded-full border-4 border-white bg-chefi font-display text-2xl font-extrabold text-white">You</div>
+              <div className="relative -mt-11 grid h-22 w-22 place-items-center rounded-full border-4 border-white bg-chefi font-display text-2xl font-extrabold text-white">You</div>
               <p className="mt-3 text-sm font-semibold text-chefi-ink/60">{talent.profileHint}</p>
               <AnimatePresence mode="wait">
                 <motion.p key={role + years} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
