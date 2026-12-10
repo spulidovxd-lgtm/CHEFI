@@ -180,7 +180,7 @@ export function Pricing() {
                       <li key={f} className="flex gap-2.5"><span className={dark ? 'text-gold' : 'text-chefi'} aria-hidden="true">✓</span>{f}</li>
                     ))}
                   </ul>
-                  <a href="#start" onClick={confettiFrom} className={`${btn.base} mt-8 ${dark ? btn.light : btn.primary}`}>{p.cta}</a>
+                  <a href={i === 0 ? '#join-pro' : '#join-restaurant'} onClick={confettiFrom} className={`${btn.base} mt-8 ${dark ? btn.light : btn.primary}`}>{p.cta}</a>
                 </Tilt>
               </Reveal>
             )
@@ -240,8 +240,8 @@ export function FinalCta() {
           <h2 className="mx-auto max-w-4xl font-display text-[clamp(2.6rem,5vw+1rem,5rem)] leading-[1.02] font-extrabold tracking-[-0.035em] text-balance">{finalCta.title}</h2>
           <p className="mx-auto mt-5 max-w-xl text-lg text-chefi-soft">{finalCta.sub}</p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <a href="#pricing" onClick={confettiFrom} className={`${btn.base} ${btn.light} h-14 px-7 text-base`}>{nav.hire}</a>
-            <a href="#how" onClick={confettiFrom} className={`${btn.base} ${btn.ghost} h-14 px-7 text-base`}>{nav.work}</a>
+            <a href="#join-restaurant" onClick={confettiFrom} className={`${btn.base} ${btn.light} h-14 px-7 text-base`}>{nav.hire}</a>
+            <a href="#join-pro" onClick={confettiFrom} className={`${btn.base} ${btn.ghost} h-14 px-7 text-base`}>{nav.work}</a>
           </div>
           {/* WHATSAPP PLACEHOLDER: replace href="#" with the team's wa.me link. */}
           <a href="#" className="mt-7 inline-block font-semibold text-white underline decoration-gold decoration-2 underline-offset-4 hover:text-gold">{finalCta.whatsapp}</a>

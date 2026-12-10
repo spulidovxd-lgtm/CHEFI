@@ -7,16 +7,17 @@ export function Nav() {
     <header className="sticky top-0 z-50 border-b border-chefi/10 bg-white/90 backdrop-blur-md">
       <nav className="wrap flex h-[68px] items-center gap-4 px-[max(5vw,16px)] xl:px-0" aria-label="Main">
         <Logo className="text-[26px] text-chefi" />
+        <a href="#" className="hidden rounded-full bg-chefi-wash px-3 py-1.5 text-sm font-bold text-chefi hover:bg-chefi-soft sm:block">Open the app</a>
         <ul className="ml-6 hidden items-center gap-6 text-[15px] font-medium lg:flex">
           {nav.links.map(l => (
             <li key={l.href}><a className="rounded text-chefi-ink/75 transition-colors hover:text-chefi" href={l.href}>{l.label}</a></li>
           ))}
         </ul>
         <div className="ml-auto flex items-center gap-2">
-          <a href="#pricing" onClick={confettiFrom} className={`${btn.base} ${btn.primary} h-10 px-4 sm:h-11 sm:px-5`}>
+          <a href="#join-restaurant" onClick={confettiFrom} className={`${btn.base} ${btn.primary} h-10 px-4 sm:h-11 sm:px-5`}>
             <span className="sm:hidden">{nav.hireShort}</span><span className="hidden sm:inline">{nav.hire}</span>
           </a>
-          <a href="#how" className={`${btn.base} ${btn.outline} h-10 px-4 sm:h-11 sm:px-5`}>
+          <a href="#join-pro" onClick={confettiFrom} className={`${btn.base} ${btn.outline} h-10 px-4 sm:h-11 sm:px-5`}>
             <span className="sm:hidden">{nav.workShort}</span><span className="hidden sm:inline">{nav.work}</span>
           </a>
         </div>
@@ -137,8 +138,8 @@ export function Hero() {
           </motion.p>
           <motion.div initial={reduce ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4, duration: 0.7 }}
             className="mt-9 flex flex-wrap gap-3">
-            <a href="#pricing" onClick={confettiFrom} className={`${btn.base} ${btn.light} h-14 px-7 text-base`}>{nav.hire}</a>
-            <a href="#how" className={`${btn.base} ${btn.ghost} h-14 px-7 text-base`}>{nav.work}</a>
+            <a href="#join-restaurant" onClick={confettiFrom} className={`${btn.base} ${btn.light} h-14 px-7 text-base`}>{nav.hire}</a>
+            <a href="#join-pro" onClick={confettiFrom} className={`${btn.base} ${btn.ghost} h-14 px-7 text-base`}>{nav.work}</a>
           </motion.div>
         </div>
 

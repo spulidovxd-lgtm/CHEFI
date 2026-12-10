@@ -1,6 +1,11 @@
 # CHEFI: Moving Gastronomy
 
-Sitio web de una sola página para Chefi, la plataforma de contratación para la gastronomía en Colombia. Es nuestra entrada al Diamond Challenge. El sitio está en inglés para los jueces, con algunas frases en español.
+Chefi es la plataforma de contratación para la gastronomía en Colombia, nuestra entrada al Diamond Challenge. El sitio está en inglés para los jueces, con algunas frases en español.
+
+Tiene dos partes:
+
+- **La app** (la página principal): perfiles estilo LinkedIn para cocineros, meseros y restaurantes, subida de hoja de vida, vacantes con salario y horario visibles, postulación en un toque, mensajes con los restaurantes y red de contactos.
+- **"Get to know Chefi"** (`#about`): la página que cuenta la historia, el problema, los precios y el modelo de negocio.
 
 ## Cómo correrlo
 
@@ -28,6 +33,9 @@ El resultado queda en la carpeta `dist/` y funciona en cualquier hosting estáti
 
 | Qué | Dónde |
 |---|---|
+| Pantallas de la app (inicio, vacantes, perfil, red, mensajes) | `src/app/Shell.tsx`, `src/app/Work.tsx`, `src/app/Social.tsx` |
+| Datos de ejemplo, filtros y reglas (prueba de 2 vacantes) | `src/app/logic.ts` |
+| Guardado de datos y hojas de vida | `src/app/store.ts` |
 | Todos los textos, cifras, precios y fuentes | `src/content.ts` |
 | Colores y tipografías | `src/index.css` (bloque `@theme`) |
 | Logos | `public/logo/` (versiones SVG nítidas del logo de la marca) |
@@ -50,8 +58,29 @@ Después de publicar el sitio, cambia `og:image` y `twitter:image` en `index.htm
 
 - Confeti de espátulas al tocar los botones de registro o al dar 5 espátulas.
 - Escribe "chef" en cualquier parte de la página, o haz clic 5 veces en el logo: todas las espátulas dan una vuelta.
-- En computador, una pequeña espátula sigue al cursor.
 - Todas las animaciones se apagan si el sistema tiene activado "reducir movimiento".
+
+## Páginas de la app
+
+| Dirección | Qué muestra |
+|---|---|
+| `#` | Inicio: vacantes para profesionales o panel del restaurante |
+| `#join-pro`, `#join-restaurant` | Crear perfil (busco trabajo / estoy contratando) |
+| `#me` | Editar perfil y subir hoja de vida |
+| `#p-<id>`, `#job-<id>` | Perfil público y detalle de vacante |
+| `#network`, `#messages`, `#chat-<id>` | Red de contactos y mensajes |
+| `#post` | Publicar vacante (restaurantes) |
+| `#about` (o cualquier sección) | Get to know Chefi |
+
+Para probar las reglas de búsqueda y conteo:
+
+```bash
+npm run check
+```
+
+## Límite importante antes de lanzar
+
+Por ahora todo se guarda **en el navegador de cada persona** (localStorage y IndexedDB para las hojas de vida). Sirve para la demo: puedes crear tu perfil, postularte y luego cambiar a una cuenta de ejemplo (menú de tu foto) para responder como restaurante. Pero dos personas en computadores distintos no se ven entre sí. Para lanzar de verdad hay que conectar un backend (por ejemplo Supabase) cambiando las funciones de `src/app/store.ts`.
 
 ## Tecnología
 
