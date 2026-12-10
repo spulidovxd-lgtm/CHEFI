@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import {
-  seed, uid, blankUser, openVacancies, TRIAL_VACANCIES,
-  type State, type User, type Role, type Job, type AppStatus,
+  seed, migrate, uid, blankUser, openVacancies, toggleReact, TRIAL_VACANCIES,
+  type State, type StateV1, type User, type Role, type Job, type AppStatus, type PostTag, type Reaction,
 } from './logic'
 
 // shortcut: everything lives in this browser (localStorage + IndexedDB), so accounts and messages
@@ -12,8 +12,9 @@ function load(): State {
   try {
     const raw = localStorage.getItem(KEY)
     if (raw) {
-      const s = JSON.parse(raw) as State
-      if (s?.v === 1 && Array.isArray(s.users)) return s
+      const s = JSON.parse(raw) as State | StateV1
+      if (s?.v === 2 && Array.isArray(s.posts)) return s
+      if (s?.v === 1 && Array.isArray(s.users)) return migrate(s)
     }
   } catch { /* storage blocked or corrupt: start from sample data */ }
   return seed()
@@ -85,6 +86,13 @@ export function send(from: string, to: string, text: string) {
   set({ ...state, messages: [...state.messages, { id: uid(), from, to, text: t.slice(0, 2000), at: Date.now(), read: false }] })
 }
 
+export function sendMeet(from: string, to: string, when: string, place: string): string | null {
+  const w = when.trim().slice(0, 60), pl = place.trim().slice(0, 80)
+  if (!w || !pl) return 'Pick a day, a time and a place.'
+  set({ ...state, messages: [...state.messages, { id: uid(), from, to, text: `📅 Meet-up: ${w} · 📍 ${pl}`, at: Date.now(), read: false, meet: { when: w, place: pl } }] })
+  return null
+}
+
 export function markRead(meId: string, other: string) {
   if (!state.messages.some(m => m.from === other && m.to === meId && !m.read)) return
   set({ ...state, messages: state.messages.map(m => (m.from === other && m.to === meId ? { ...m, read: true } : m)) })
@@ -96,6 +104,15 @@ export function connect(from: string, to: string) {
 }
 export const acceptConnection = (id: string) => set({ ...state, connections: state.connections.map(c => (c.id === id ? { ...c, accepted: true } : c)) })
 export const removeConnection = (id: string) => set({ ...state, connections: state.connections.filter(c => c.id !== id) })
+
+export function addPost(author: string, text: string, tag: PostTag, emoji?: string): string | null {
+  const t = text.trim()
+  if (t.length < 2) return 'Write something first.'
+  set({ ...state, posts: [{ id: uid(), author, text: t.slice(0, 500), tag, emoji, at: Date.now(), reacts: {} }, ...state.posts] })
+  return null
+}
+export const react = (postId: string, userId: string, r: Reaction) =>
+  set({ ...state, posts: state.posts.map(p => (p.id === postId ? toggleReact(p, userId, r) : p)) })
 
 export function resetDemo() {
   set(seed())

@@ -4,7 +4,9 @@ Chefi es la plataforma de contratación para la gastronomía en Colombia, nuestr
 
 Tiene dos partes:
 
-- **La app** (la página principal): perfiles estilo LinkedIn para cocineros, meseros y restaurantes, subida de hoja de vida, vacantes con salario y horario visibles, postulación en un toque, mensajes con los restaurantes y red de contactos.
+- **La app** (la página principal): perfiles estilo LinkedIn para cocineros, meseros y restaurantes, un feed para compartir platos, tips y turnos (con reacciones 🔥 👨‍🍳 🤤), subida de hoja de vida, vacantes con salario, horario y beneficios visibles, postulación en un toque, mensajes, red de contactos, insignias y niveles.
+- **Contacto real:** cada perfil muestra el teléfono con botones para **llamar, enviar SMS, WhatsApp y copiar el número**, y en el chat se puede **proponer un encuentro** (día, hora y lugar) que la otra persona confirma. El teléfono de un restaurante es público; el de un cocinero solo lo ven sus contactos y los restaurantes a los que se postuló.
+- **Recorridos de prueba:** en la página de bienvenida, "Try as a cook" (Andrea) y "Try as a restaurant" (Fogón Central) entran a cuentas de ejemplo con postulaciones, chats y encuentros ya en marcha.
 - **"Get to know Chefi"** (`#about`): la página que cuenta la historia, el problema, los precios y el modelo de negocio.
 
 ## Cómo correrlo
@@ -33,8 +35,9 @@ El resultado queda en la carpeta `dist/` y funciona en cualquier hosting estáti
 
 | Qué | Dónde |
 |---|---|
-| Pantallas de la app (inicio, vacantes, perfil, red, mensajes) | `src/app/Shell.tsx`, `src/app/Work.tsx`, `src/app/Social.tsx` |
-| Datos de ejemplo, filtros y reglas (prueba de 2 vacantes) | `src/app/logic.ts` |
+| Pantallas de la app (feed, vacantes, perfil, red, mensajes) | `src/app/Feed.tsx`, `src/app/Shell.tsx`, `src/app/Work.tsx`, `src/app/Social.tsx` |
+| Botones de llamar, SMS y WhatsApp | `src/app/kit.tsx` (`Contact`) |
+| Datos de ejemplo (8 restaurantes, 9 profesionales, 13 vacantes), filtros, insignias y reglas de privacidad del teléfono | `src/app/logic.ts` |
 | Guardado de datos y hojas de vida | `src/app/store.ts` |
 | Todos los textos, cifras, precios y fuentes | `src/content.ts` |
 | Colores y tipografías | `src/index.css` (bloque `@theme`) |
@@ -64,7 +67,8 @@ Después de publicar el sitio, cambia `og:image` y `twitter:image` en `index.htm
 
 | Dirección | Qué muestra |
 |---|---|
-| `#` | Inicio: vacantes para profesionales o panel del restaurante |
+| `#` | Inicio: feed de la cocina, historias de quién contrata y sugerencias |
+| `#jobs` | Vacantes (profesionales) o panel de contratación (restaurantes) |
 | `#join-pro`, `#join-restaurant` | Crear perfil (busco trabajo / estoy contratando) |
 | `#me` | Editar perfil y subir hoja de vida |
 | `#p-<id>`, `#job-<id>` | Perfil público y detalle de vacante |
@@ -79,6 +83,8 @@ npm run check
 ```
 
 ## Límite importante antes de lanzar
+
+Los números de las cuentas de ejemplo son ficticios (rango 555): al tocar Llamar o SMS se muestra un aviso en vez de marcar.
 
 Por ahora todo se guarda **en el navegador de cada persona** (localStorage y IndexedDB para las hojas de vida). Sirve para la demo: puedes crear tu perfil, postularte y luego cambiar a una cuenta de ejemplo (menú de tu foto) para responder como restaurante. Pero dos personas en computadores distintos no se ven entre sí. Para lanzar de verdad hay que conectar un backend (por ejemplo Supabase) cambiando las funciones de `src/app/store.ts`.
 

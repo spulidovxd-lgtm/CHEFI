@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { btn, Spatula } from '../ui'
 import { MiniRating } from '../sections/Hero'
-import { CONTRACTS, SKILLS, connectionBetween, connectionCount, payLabel, threads, waLink, type Contract, type Experience, type User } from './logic'
+import { CONTRACTS, SKILLS, connectionBetween, connectionCount, normalizePhone, payLabel, phoneLabel, threads, type Contract, type Experience, type Message, type User } from './logic'
 import {
-  useStore, me, userById, updateUser, connect, acceptConnection, removeConnection, send, markRead,
+  useStore, me, userById, updateUser, connect, acceptConnection, removeConnection, send, sendMeet, markRead,
   saveResume, removeResume, RESUME_MAX, go,
 } from './store'
-import { Avatar, Card, Icon, SampleTag, ResumeLink, chip, input, label, ago, time } from './kit'
+import { Avatar, Card, Contact, Icon, SampleTag, ResumeLink, chip, input, label, ago, time } from './kit'
+import { BadgesCard, PostCard } from './Feed'
+import { ProfileMini } from './Work'
 import { NotFound } from './Shell'
 
 /* ---------- Connect button: Connect → Pending → Accept → Connected ---------- */
@@ -32,6 +34,7 @@ export function ProfileView({ id }: { id: string }) {
   const self = p.id === u.id
   const jobs = s.jobs.filter(j => j.restaurantId === p.id && j.open)
   const canSeeResume = self || u.role === 'restaurant'
+  const posts = s.posts.filter(x => x.author === p.id).sort((a, b) => b.at - a.at).slice(0, 2)
 
   return (
     <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -48,7 +51,7 @@ export function ProfileView({ id }: { id: string }) {
               <div>
                 <h1 className="font-display text-3xl font-extrabold tracking-tight">{p.name} {p.sample && <SampleTag />}</h1>
                 <p className="text-lg text-chefi-ink/80">{p.role === 'pro' ? `${p.headline || 'Professional'} · ${p.years} ${p.years === 1 ? 'year' : 'years'} in kitchens` : p.kind || 'Restaurant'}</p>
-                <p className="mt-1 flex items-center gap-1 text-chefi-ink/60"><Icon name="pin" className="h-4 w-4" /> {p.city} · <b className="text-chefi">{connectionCount(s, p.id)} connections</b></p>
+                <p className="mt-1 flex items-center gap-1 text-chefi-ink/60"><Icon name="pin" className="h-4 w-4" /> {p.city} · <b className="text-chefi">{connectionCount(s, p.id)} {connectionCount(s, p.id) === 1 ? 'connection' : 'connections'}</b></p>
                 {p.role === 'pro' && p.availability.length > 0 && <p className="mt-2 inline-block rounded-full bg-chefi-wash px-3 py-1 text-sm font-semibold text-chefi">Open to work · {p.availability.join(', ')}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
@@ -60,7 +63,7 @@ export function ProfileView({ id }: { id: string }) {
                 )}
               </div>
             </div>
-            {!self && p.phone && <a href={waLink(p.phone)} target="_blank" rel="noreferrer" className="mt-3 inline-block text-sm font-semibold text-chefi underline">Open WhatsApp</a>}
+            {!self && <div className="mt-5 rounded-2xl bg-chefi-wash/70 p-4"><p className="mb-1 text-xs font-bold tracking-wide text-chefi uppercase">Phone</p><Contact u={p} /></div>}
           </div>
         </Card>
 
@@ -112,6 +115,12 @@ export function ProfileView({ id }: { id: string }) {
             ) : <p className="mt-2 text-chefi-ink/60">No open vacancies right now.</p>}
           </Card>
         )}
+
+        <Card className="p-6">
+          <h2 className="font-display text-xl font-extrabold">Activity</h2>
+          {posts.length ? <div className="mt-3 space-y-4">{posts.map(x => <PostCard key={x.id} p={x} />)}</div>
+            : <p className="mt-2 text-chefi-ink/60">{self ? <>No posts yet. <a href="#" className="font-semibold text-chefi underline">Share something on the feed</a>.</> : 'No posts yet.'}</p>}
+        </Card>
       </div>
 
       <aside className="space-y-4">
@@ -128,10 +137,13 @@ export function ProfileView({ id }: { id: string }) {
               : <p className="mt-2 text-sm text-chefi-ink/70">No ratings yet. Only verified hires who worked 15+ days can rate.</p>}
           </Card>
         )}
-        <Card className="p-5">
-          <h2 className="font-display text-lg font-extrabold">Contact</h2>
-          <p className="mt-2 text-sm text-chefi-ink/70">{p.phone ? `WhatsApp: +${p.phone}` : 'Message through Chefi.'}</p>
-        </Card>
+        {self && (
+          <Card className="p-5">
+            <h2 className="font-display text-lg font-extrabold">Your phone</h2>
+            <p className="mt-2 text-sm text-chefi-ink/70">{p.phone ? <><b className="text-chefi-ink">{phoneLabel(p.phone)}</b><br />{p.role === 'pro' ? 'Shown to your connections and to restaurants you apply to.' : 'Shown on your page so cooks can call or text you.'}</> : <a href="#me" className="font-semibold text-chefi underline">Add your phone so people can call or text you</a>}</p>
+          </Card>
+        )}
+        <BadgesCard u={p} />
       </aside>
     </div>
   )
@@ -158,9 +170,11 @@ export function EditProfile() {
   const save = (e: FormEvent) => {
     e.preventDefault()
     if (f.name.trim().length < 2 || f.city.trim().length < 2) return setMsg('Name and city are required.')
+    const phone = normalizePhone(f.phone)
+    if (phone === null) return setMsg('That phone number looks incomplete. Example: 300 123 4567.')
     updateUser(u.id, {
       name: f.name.trim().slice(0, 80), city: f.city.trim().slice(0, 60), headline: f.headline.trim().slice(0, 60), kind: f.kind.trim().slice(0, 60),
-      years: Math.max(0, Math.min(60, Number(f.years) || 0)), phone: f.phone.replace(/\D/g, '').slice(0, 15), about: f.about.trim().slice(0, 1500),
+      years: Math.max(0, Math.min(60, Number(f.years) || 0)), phone, about: f.about.trim().slice(0, 1500),
       skills, availability: avail, experience: exp, certs: certs.split('\n').map(c => c.trim()).filter(Boolean).slice(0, 10),
     })
     setMsg('Saved ✓')
@@ -218,7 +232,7 @@ export function EditProfile() {
           ) : (
             <div><label htmlFor="e-kind" className={label}>Type of place</label><input id="e-kind" className={input} value={f.kind} onChange={set('kind')} placeholder="Restaurant, café, bakery, hotel…" /></div>
           )}
-          <div><label htmlFor="e-phone" className={label}>WhatsApp number</label><input id="e-phone" className={input} inputMode="tel" value={f.phone} onChange={set('phone')} placeholder="57 300 123 4567" /></div>
+          <div><label htmlFor="e-phone" className={label}>Phone (calls, texts and WhatsApp)</label><input id="e-phone" className={input} type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} placeholder="300 123 4567" /><p className="mt-1 text-xs text-chefi-ink/60">{pro ? 'Only your connections and restaurants you apply to can see it.' : 'Shown on your page so cooks can reach you.'}</p></div>
           <div className="sm:col-span-2"><label htmlFor="e-about" className={label}>About</label>
             <textarea id="e-about" rows={4} className={`${input} h-auto py-3`} value={f.about} onChange={set('about')} placeholder={pro ? 'What you cook, how you work, what you want next.' : 'Your kitchen, your team, what makes it a good place to work.'} /></div>
 
@@ -270,15 +284,16 @@ export function Network() {
   const suggestions = s.users.filter(x => { const c = x.id !== u.id && connectionBetween(s, u.id, x.id); return x.id !== u.id && (!c || (!c.accepted && c.from === u.id)) }).sort((a, b) => Number(a.city !== u.city) - Number(b.city !== u.city)).slice(0, 6)
 
   const person = (p: User, action: ReactNode) => (
-    <li key={p.id} className="flex items-center gap-3 border-b border-chefi/10 py-3 last:border-0">
+    <li key={p.id} className="flex flex-wrap items-center justify-end gap-3 border-b border-chefi/10 py-3 last:border-0">
       <a href={`#p-${p.id}`}><Avatar u={p} /></a>
-      <a href={`#p-${p.id}`} className="min-w-0 flex-1 hover:underline"><b className="block truncate">{p.name}</b><span className="text-sm text-chefi-ink/60">{p.role === 'pro' ? p.headline : p.kind} · {p.city}</span></a>
+      <a href={`#p-${p.id}`} className="min-w-0 flex-1 basis-40 hover:underline"><b className="block truncate">{p.name}</b><span className="text-sm text-chefi-ink/60">{p.role === 'pro' ? p.headline : p.kind} · {p.city}</span></a>
       {action}
     </li>
   )
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+    <div className="space-y-4">
       {incoming.length > 0 && (
         <Card className="p-6">
           <h1 className="font-display text-xl font-extrabold">Invitations ({incoming.length})</h1>
@@ -297,6 +312,8 @@ export function Network() {
           : <p className="mt-2 text-chefi-ink/60">Connect with cooks and kitchens to grow your network.</p>}
       </Card>
     </div>
+    <aside className="space-y-4"><ProfileMini u={u} /><BadgesCard u={u} /></aside>
+    </div>
   )
 }
 
@@ -309,12 +326,55 @@ export function Messages({ other }: { other: string }) {
   const o = other ? userById(other, s) : undefined
   const convo = o ? s.messages.filter(m => (m.from === u.id && m.to === o.id) || (m.from === o.id && m.to === u.id)) : []
   const [text, setText] = useState('')
+  const [meet, setMeet] = useState<{ open: boolean; day: string; hour: string; place: string; err: string }>({ open: false, day: '', hour: '', place: '', err: '' })
   const end = useRef<HTMLDivElement>(null)
+  const quick = u.role === 'pro'
+    ? ['Can I do a trial shift?', 'What’s the schedule?', 'Is there family meal?', 'Can I call you?']
+    : ['Can you come for an interview?', 'When can you start?', 'Can we call you?', 'Send us your résumé, please']
+  const suggestions = s.users.filter(x => x.id !== u.id && x.role !== u.role && !list.some(t => t.other === x.id)).sort((a, b) => Number(a.city !== u.city) - Number(b.city !== u.city)).slice(0, 4)
 
   useEffect(() => { if (o) markRead(u.id, o.id) }, [o, u.id, convo.length])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [convo.length, other])
 
   const submit = (e: FormEvent) => { e.preventDefault(); if (o) { send(u.id, o.id, text); setText('') } }
+  const submitMeet = (e: FormEvent) => {
+    e.preventDefault()
+    if (!o) return
+    const when = meet.day && meet.hour ? `${new Date(`${meet.day}T${meet.hour}`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${meet.hour}` : ''
+    const problem = sendMeet(u.id, o.id, when, meet.place)
+    setMeet(problem ? { ...meet, err: problem } : { open: false, day: '', hour: '', place: '', err: '' })
+  }
+  const suggest = (
+    <ul className="mt-5 grid gap-3 xl:grid-cols-2">
+      {suggestions.map(x => (
+        <li key={x.id} className="rounded-2xl bg-white p-4 ring-1 ring-chefi/10">
+          <a href={`#p-${x.id}`} className="flex items-center gap-3 hover:underline">
+            <Avatar u={x} size="h-11 w-11 text-sm" />
+            <span className="min-w-0"><b className="block truncate">{x.name}</b><span className="block truncate text-sm text-chefi-ink/60">{x.role === 'pro' ? x.headline : x.kind} · {x.city}</span></span>
+          </a>
+          <a href={`#chat-${x.id}`} className={`${btn.base} ${btn.primary} mt-3 h-10 w-full px-4`}><Icon name="chat" className="h-5 w-5" /> Message</a>
+        </li>
+      ))}
+    </ul>
+  )
+  const bubble = (m: Message) => {
+    const out = m.from === u.id
+    if (!m.meet) return <span className="whitespace-pre-wrap">{m.text}</span>
+    const answered = convo.some(x => x.at > m.at && x.from !== m.from && /^(✅|❌)/.test(x.text))
+    return (
+      <span className="block min-w-56">
+        <span className={`flex items-center gap-1.5 text-xs font-bold tracking-wide uppercase ${out ? 'text-chefi-soft' : 'text-chefi'}`}><Icon name="calendar" className="h-4 w-4" /> Meet-up</span>
+        <b className="mt-1 block text-lg">{m.meet.when}</b>
+        <span className="block">📍 {m.meet.place}</span>
+        {!out && !answered && (
+          <span className="mt-3 flex gap-2">
+            <button type="button" onClick={() => send(u.id, m.from, `✅ Confirmed: ${m.meet!.when} at ${m.meet!.place}. See you there!`)} className="h-9 rounded-full bg-chefi px-4 text-sm font-bold text-white hover:bg-gold hover:text-chefi">Confirm</button>
+            <button type="button" onClick={() => send(u.id, m.from, '❌ I can’t make that time. Can we pick another?')} className="h-9 rounded-full px-3 text-sm font-bold text-chefi ring-1 ring-chefi/25 hover:bg-chefi-wash">Can’t make it</button>
+          </span>
+        )}
+      </span>
+    )
+  }
 
   return (
     <Card className="grid h-[calc(100svh-11rem)] min-h-[480px] overflow-hidden md:h-[calc(100svh-8rem)] md:grid-cols-[320px_minmax(0,1fr)]">
@@ -332,7 +392,8 @@ export function Messages({ other }: { other: string }) {
               {t.unread > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-gold px-1 text-xs font-bold text-chefi">{t.unread}</span>}
             </a>
           ) : null
-        }) : <p className="p-6 text-chefi-ink/60">No conversations yet. Message a {u.role === 'pro' ? 'restaurant from a job post' : 'professional from Find talent'}.</p>}
+        }) : <p className="p-6 text-chefi-ink/60">No conversations yet. Say hi to someone below, or message a {u.role === 'pro' ? 'restaurant from a job post' : 'professional from Find talent'}.</p>}
+        {!o && <div className="p-4 md:hidden"><h2 className="font-display text-lg font-extrabold">Start a conversation</h2>{suggest}</div>}
       </aside>
 
       <section className={`flex min-h-0 flex-col ${o ? '' : 'hidden md:flex'}`}>
@@ -344,13 +405,13 @@ export function Messages({ other }: { other: string }) {
                 <Avatar u={o} size="h-10 w-10 text-sm" />
                 <span className="min-w-0"><b className="block truncate">{o.name} {o.sample && <SampleTag />}</b><span className="text-sm text-chefi-ink/60">{o.role === 'pro' ? o.headline : o.kind}</span></span>
               </a>
-              {o.phone && <a href={waLink(o.phone)} target="_blank" rel="noreferrer" className={`${btn.base} ${btn.outline} h-10 px-4`}>WhatsApp</a>}
             </header>
+            <div className="border-b border-chefi/10 bg-white px-4 py-2"><Contact u={o} compact /></div>
             <div className="flex-1 space-y-2 overflow-y-auto bg-chefi-wash/50 p-4" aria-live="polite">
               {convo.length ? convo.map(m => (
                 <div key={m.id} className={`flex ${m.from === u.id ? 'justify-end' : 'justify-start'}`}>
                   <p className={`max-w-[80%] rounded-2xl px-4 py-2 ${m.from === u.id ? 'rounded-br-md bg-chefi text-white' : 'rounded-bl-md bg-white ring-1 ring-chefi/10'}`}>
-                    <span className="whitespace-pre-wrap">{m.text}</span>
+                    {bubble(m)}
                     <span className={`mt-0.5 block text-right text-[11px] ${m.from === u.id ? 'text-chefi-soft' : 'text-chefi-ink/50'}`}>{time(m.at)}</span>
                   </p>
                 </div>
@@ -358,15 +419,32 @@ export function Messages({ other }: { other: string }) {
               {o.sample && convo.length > 0 && <p className="pt-2 text-center text-xs text-chefi-ink/50">Sample account: switch to it from your profile menu to reply.</p>}
               <div ref={end} />
             </div>
-            <form onSubmit={submit} className="flex gap-2 border-t border-chefi/10 p-3">
+            {meet.open && (
+              <form onSubmit={submitMeet} className="grid gap-2 border-t border-chefi/10 bg-chefi-wash/60 p-3 sm:grid-cols-[1fr_1fr_1.4fr_auto]">
+                <label><span className="sr-only">Day</span><input type="date" required className={input} value={meet.day} onChange={e => setMeet({ ...meet, day: e.target.value })} /></label>
+                <label><span className="sr-only">Time</span><input type="time" required className={input} value={meet.hour} onChange={e => setMeet({ ...meet, hour: e.target.value })} /></label>
+                <label><span className="sr-only">Place</span><input className={input} value={meet.place} maxLength={80} onChange={e => setMeet({ ...meet, place: e.target.value })} placeholder={`Place, e.g. ${u.role === 'restaurant' ? u.name : o.role === 'restaurant' ? o.name : 'the kitchen'}`} /></label>
+                <button className={`${btn.base} ${btn.primary} h-12 px-5`}>Send invite</button>
+                {meet.err && <p className="text-sm font-semibold text-red-700 sm:col-span-4" role="alert">{meet.err}</p>}
+              </form>
+            )}
+            <div className="flex gap-2 overflow-x-auto border-t border-chefi/10 px-3 pt-3 [scrollbar-width:none]">
+              <button type="button" onClick={() => setMeet({ ...meet, open: !meet.open, err: '' })} aria-expanded={meet.open}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-gold px-3 text-sm font-bold text-chefi active:scale-95"><Icon name="calendar" className="h-4 w-4" /> Plan a meet-up</button>
+              {quick.map(q => <button key={q} type="button" onClick={() => setText(q)} className="h-9 shrink-0 rounded-full bg-chefi-wash px-3 text-sm font-semibold text-chefi hover:bg-chefi-soft active:scale-95">{q}</button>)}
+            </div>
+            <form onSubmit={submit} className="flex gap-2 p-3">
               <label htmlFor="msg" className="sr-only">Message</label>
               <input id="msg" className={input} value={text} onChange={e => setText(e.target.value)} placeholder="Write a message…" autoComplete="off" maxLength={2000} />
               <button className={`${btn.base} ${btn.primary} px-4`} aria-label="Send"><Icon name="send" className="h-5 w-5" /></button>
             </form>
           </>
         ) : (
-          <div className="grid flex-1 place-items-center p-8 text-center text-chefi-ink/60">
-            <div><Spatula className="mx-auto h-14 w-auto text-chefi" /><p className="mt-3">Pick a conversation.</p></div>
+          <div className="flex-1 overflow-y-auto bg-chefi-wash/40 p-6">
+            <Spatula className="h-12 w-auto text-chefi" />
+            <h2 className="mt-3 font-display text-2xl font-extrabold">{list.length ? 'Pick a conversation or start a new one' : 'Start your first conversation'}</h2>
+            <p className="mt-1 text-chefi-ink/70">Message on Chefi, then call, text or plan a meet-up when you’re ready.</p>
+            {suggest}
           </div>
         )}
       </section>

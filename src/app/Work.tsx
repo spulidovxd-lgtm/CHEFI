@@ -2,12 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { btn, Spatula, confettiFrom } from '../ui'
 import { MiniRating } from '../sections/Hero'
 import {
-  CONTRACTS, SKILLS, TRIAL_VACANCIES, checklist, strength, filterJobs, filterTalent, openVacancies, payLabel, connectionCount, waLink,
+  CONTRACTS, SKILLS, PERKS, TRIAL_VACANCIES, checklist, strength, filterJobs, filterTalent, openVacancies, payLabel, connectionCount, badges, level,
   type Contract, type Job, type User, type AppStatus,
 } from './logic'
 import { useStore, me, userById, apply, postJob, setJobOpen, setAppStatus, go } from './store'
-import { Avatar, Banner, Card, Icon, SampleTag, ResumeLink, ago, chip, input, label } from './kit'
+import { Avatar, Banner, Card, Contact, Icon, SampleTag, ResumeLink, ago, chip, input, label } from './kit'
 import { NotFound } from './Shell'
+import { BadgesCard } from './Feed'
 
 /* ---------- Side cards shared by both homes ---------- */
 
@@ -21,7 +22,8 @@ export function ProfileMini({ u }: { u: User }) {
         <a href={`#p-${u.id}`} className="block"><Avatar u={u} size="h-16 w-16 text-xl" ring /></a>
         <a href={`#p-${u.id}`} className="mt-2 block font-display text-lg font-extrabold hover:underline">{u.name}</a>
         <p className="text-sm text-chefi-ink/70">{u.role === 'pro' ? u.headline || 'Add your role' : u.kind || 'Restaurant'} · {u.city}</p>
-        <p className="mt-3 text-sm"><b>{connectionCount(s, u.id)}</b> connections</p>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-sm"><span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-chefi">{level(s, u).name}</span><span aria-label="Badges">{badges(s, u).filter(b => b.earned).map(b => b.emoji).join(' ')}</span></p>
+        <p className="mt-2 text-sm"><b>{connectionCount(s, u.id)}</b> {connectionCount(s, u.id) === 1 ? 'connection' : 'connections'}</p>
         <div className="mt-4">
           <div className="flex justify-between text-sm font-semibold"><span>Profile strength</span><span>{st}%</span></div>
           <div className="mt-1.5 h-2 rounded-full bg-chefi-wash"><div className="h-full rounded-full bg-chefi transition-[width]" style={{ width: `${st}%` }} /></div>
@@ -34,7 +36,7 @@ export function ProfileMini({ u }: { u: User }) {
   )
 }
 
-function Checklist({ u }: { u: User }) {
+export function Checklist({ u }: { u: User }) {
   const items = checklist(u)
   if (items.every(i => i.done)) return null
   return (
@@ -61,19 +63,21 @@ const statusColor: Record<AppStatus, string> = {
 
 /* ---------- Job card (feed row) ---------- */
 
-function JobRow({ j, applied }: { j: Job; applied?: AppStatus }) {
+export function JobRow({ j, applied, preview = false }: { j: Job; applied?: AppStatus; preview?: boolean }) {
   const r = userById(j.restaurantId)
   if (!r) return null
+  const Tag = preview ? 'div' : 'a'
   return (
-    <a href={`#job-${j.id}`} className="flex gap-4 border-b border-chefi/10 p-5 transition-colors last:border-0 hover:bg-chefi-wash/60">
+    <Tag href={preview ? undefined : `#job-${j.id}`} className="flex gap-4 border-b border-chefi/10 p-5 transition-colors last:border-0 hover:bg-chefi-wash/60">
       <Avatar u={r} />
       <div className="min-w-0 flex-1">
-        <p className="font-display text-lg font-extrabold text-chefi">{j.role}</p>
+        <p className="font-display text-lg font-extrabold text-chefi">{j.role} {Date.now() - j.createdAt < 86_400_000 && <span className="ml-1 rounded-full bg-gold px-2 py-0.5 align-middle font-sans text-xs font-bold">New</span>}</p>
         <p className="text-chefi-ink/80">{r.name} · {r.city} {r.sample && <SampleTag />}</p>
         <div className="mt-2 flex flex-wrap gap-1.5 text-xs font-semibold">
-          <span className="rounded-full bg-chefi px-2.5 py-1 text-white">{payLabel(j)}</span>
+          <span className="rounded-full bg-chefi px-2.5 py-1 text-white">{j.pay ? payLabel(j) : 'Add the pay'}</span>
           <span className="rounded-full bg-chefi-wash px-2.5 py-1 text-chefi">{j.schedule}</span>
           <span className="rounded-full bg-chefi-wash px-2.5 py-1 text-chefi">{j.contract}</span>
+          {j.perks.map(k => <span key={k} className="rounded-full bg-gold/25 px-2.5 py-1 text-chefi-ink">✓ {k}</span>)}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-chefi-ink/60">
           {r.rating ? <MiniRating value={r.rating} /> : <span>No spatula ratings yet</span>}
@@ -81,7 +85,7 @@ function JobRow({ j, applied }: { j: Job; applied?: AppStatus }) {
           {applied && <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${statusColor[applied]}`}>Applied · {applied}</span>}
         </div>
       </div>
-    </a>
+    </Tag>
   )
 }
 
@@ -156,6 +160,7 @@ export function RestaurantHome() {
   const [contract, setContract] = useState<Contract | ''>('')
   const mine = s.jobs.filter(j => j.restaurantId === u.id)
   const talent = filterTalent(s, { q, skill, contract })
+  const recent = s.apps.filter(a => mine.some(j => j.id === a.jobId)).sort((a, b) => b.createdAt - a.createdAt)
 
   return (
     <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)_300px]">
@@ -200,7 +205,28 @@ export function RestaurantHome() {
               </div>
             )}
           </Card>
-        ) : (
+        ) : null}
+        {tab === 'jobs' && (
+          <Card className="mt-4 p-5">
+            <h2 className="font-display text-xl font-extrabold">Recent applicants</h2>
+            {recent.length ? (
+              <ul className="mt-3 divide-y divide-chefi/10">
+                {recent.map(a => {
+                  const p = userById(a.proId, s)
+                  const j = s.jobs.find(x => x.id === a.jobId)
+                  return p && j ? (
+                    <li key={a.id}><a href={`#job-${j.id}`} className="flex items-center gap-3 py-3 hover:bg-chefi-wash/60">
+                      <Avatar u={p} size="h-11 w-11 text-sm" />
+                      <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="block truncate text-sm text-chefi-ink/60">{p.headline} · applied to {j.role} · {ago(a.createdAt)}</span></span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${statusColor[a.status]}`}>{a.status}</span>
+                    </a></li>
+                  ) : null
+                })}
+              </ul>
+            ) : <p className="mt-2 text-sm text-chefi-ink/70">When cooks apply, they show up here with their résumé and phone.</p>}
+          </Card>
+        )}
+        {tab === 'talent' && (
           <>
             <Card className="mt-4 p-5">
               <h1 className="font-display text-2xl font-extrabold">Find talent</h1>
@@ -229,6 +255,7 @@ export function RestaurantHome() {
                       <a href={`#p-${p.id}`} className={`${btn.base} ${btn.outline} h-10 flex-1 px-3`}>Profile</a>
                       <a href={`#chat-${p.id}`} className={`${btn.base} ${btn.primary} h-10 flex-1 px-3`}>Message</a>
                     </div>
+                    <div className="mt-3 border-t border-chefi/10 pt-3"><Contact u={p} compact /></div>
                   </div>
                 </Card>
               ))}
@@ -244,6 +271,7 @@ export function RestaurantHome() {
           <h2 className="flex items-center gap-2 font-display text-lg font-extrabold"><Spatula className="h-6 w-auto text-gold" stroke="#0C198D" /> Spatula Rating</h2>
           <p className="mt-1 text-sm text-chefi-ink/70">Your rating appears after verified hires have worked with you for 15 days. Treat your crew well and it shows.</p>
         </Card>
+        <BadgesCard u={u} />
       </aside>
     </div>
   )
@@ -260,11 +288,13 @@ export function JobView({ id }: { id: string }) {
   const owner = u.id === r.id
   const myApp = s.apps.find(a => a.jobId === j.id && a.proId === u.id)
   const applicants = s.apps.filter(a => a.jobId === j.id)
+  const similar = filterJobs(s, { q: '', contract: '', minPay: 0, minRating: 0 })
+    .filter(x => x.id !== j.id && (x.contract === j.contract || userById(x.restaurantId, s)?.city === r.city)).slice(0, 3)
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
       <Card className="p-6 sm:p-8">
-        <a href="#" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-chefi hover:underline"><Icon name="back" className="h-4 w-4" /> Back</a>
+        <a href="#jobs" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-chefi hover:underline"><Icon name="back" className="h-4 w-4" /> All jobs</a>
         <div className="flex items-center gap-4">
           <Avatar u={r} size="h-16 w-16 text-xl" />
           <div>
@@ -280,6 +310,12 @@ export function JobView({ id }: { id: string }) {
         </dl>
         <h2 className="mt-6 font-display text-lg font-extrabold">The role</h2>
         <p className="mt-1 whitespace-pre-line text-chefi-ink/80">{j.duties}</p>
+        {j.perks.length > 0 && (
+          <>
+            <h2 className="mt-6 font-display text-lg font-extrabold">Perks</h2>
+            <ul className="mt-2 flex flex-wrap gap-2">{j.perks.map(k => <li key={k} className="rounded-full bg-gold/25 px-3 py-1.5 text-sm font-semibold">✓ {k}</li>)}</ul>
+          </>
+        )}
         <p className="mt-6 inline-flex items-center gap-2 rounded-full bg-gold px-4 py-1.5 text-sm font-bold text-chefi"><Icon name="check" className="h-4 w-4" /> Pay, hours and role shown up front</p>
       </Card>
 
@@ -298,7 +334,7 @@ export function JobView({ id }: { id: string }) {
               </>
             ) : null}
             <a href={`#chat-${r.id}`} className={`${btn.base} ${btn.outline} mt-3 w-full`}><Icon name="chat" className="h-5 w-5" /> Message {r.name}</a>
-            {r.phone && <a href={waLink(r.phone)} target="_blank" rel="noreferrer" className="mt-3 block text-center text-sm font-semibold text-chefi underline">Open WhatsApp</a>}
+            <div className="mt-4 border-t border-chefi/10 pt-4"><Contact u={r} /></div>
           </Card>
         )}
 
@@ -327,6 +363,7 @@ export function JobView({ id }: { id: string }) {
                         </select>
                         <a href={`#chat-${p.id}`} className={`${btn.base} ${btn.primary} h-10 px-4`}>Message</a>
                       </div>
+                      <div className="mt-3"><Contact u={p} compact /></div>
                     </li>
                   ) : null
                 })}
@@ -342,6 +379,18 @@ export function JobView({ id }: { id: string }) {
           </a>
           {r.about && <p className="mt-3 text-sm text-chefi-ink/80">{r.about}</p>}
         </Card>
+
+        {similar.length > 0 && (
+          <Card className="p-5">
+            <h2 className="font-display text-lg font-extrabold">Similar jobs</h2>
+            <ul className="mt-3 space-y-3">
+              {similar.map(x => {
+                const xr = userById(x.restaurantId, s)!
+                return <li key={x.id}><a href={`#job-${x.id}`} className="group flex items-center gap-3"><Avatar u={xr} size="h-10 w-10 text-xs" /><span className="min-w-0"><b className="block truncate group-hover:underline">{x.role}</b><span className="block truncate text-xs text-chefi-ink/60">{xr.name} · {payLabel(x)}</span></span></a></li>
+              })}
+            </ul>
+          </Card>
+        )}
       </div>
     </div>
   )
@@ -353,6 +402,7 @@ export function PostJob() {
   const s = useStore()
   const u = me(s)!
   const [f, setF] = useState({ role: '', pay: '', payUnit: 'month' as Job['payUnit'], schedule: '', contract: 'Full-time' as Contract, duties: '' })
+  const [perks, setPerks] = useState<string[]>([])
   const [err, setErr] = useState('')
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
@@ -361,13 +411,18 @@ export function PostJob() {
     const pay = Number(f.pay.replace(/[^\d]/g, ''))
     if (!f.role.trim() || !f.schedule.trim() || !f.duties.trim()) return setErr('Role, schedule and duties are required on every Chefi post.')
     if (!pay || pay < 10_000) return setErr('Add the real pay in COP. Posts without pay are not allowed.')
-    const problem = postJob({ restaurantId: u.id, role: f.role.trim().slice(0, 60), pay, payUnit: f.payUnit, schedule: f.schedule.trim().slice(0, 60), contract: f.contract, duties: f.duties.trim().slice(0, 1500) })
+    const problem = postJob({ restaurantId: u.id, role: f.role.trim().slice(0, 60), pay, payUnit: f.payUnit, schedule: f.schedule.trim().slice(0, 60), contract: f.contract, duties: f.duties.trim().slice(0, 1500), perks })
     if (problem) return setErr(problem)
-    go('')
+    go('jobs')
+  }
+
+  const preview: Job = {
+    id: 'preview', restaurantId: u.id, role: f.role.trim() || 'Your role', pay: Number(f.pay.replace(/[^\d]/g, '')) || 0, payUnit: f.payUnit,
+    schedule: f.schedule.trim() || 'Schedule', contract: f.contract, duties: f.duties, perks, open: true, createdAt: Date.now(),
   }
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
       <Card className="p-6 sm:p-8">
         <h1 className="font-display text-3xl font-extrabold tracking-tight">Post a vacancy</h1>
         <p className="mt-2 rounded-xl bg-gold px-4 py-3 text-sm font-semibold text-chefi">Transparency Standard: every Chefi post shows the official pay, working hours and job function.</p>
@@ -381,13 +436,24 @@ export function PostJob() {
             <select id="pj-contract" className={input} value={f.contract} onChange={set('contract')}>{CONTRACTS.map(c => <option key={c}>{c}</option>)}</select></div>
           <div className="sm:col-span-2"><label htmlFor="pj-duties" className={label}>Job function and duties</label>
             <textarea id="pj-duties" rows={4} className={`${input} h-auto py-3`} value={f.duties} onChange={set('duties')} placeholder="Station, main tasks, who they report to…" /></div>
+          <fieldset className="sm:col-span-2">
+            <legend className={label}>Perks (optional)</legend>
+            <div className="flex flex-wrap gap-2">
+              {PERKS.map(k => <button key={k} type="button" aria-pressed={perks.includes(k)} onClick={() => setPerks(perks.includes(k) ? perks.filter(x => x !== k) : [...perks, k])} className={chip(perks.includes(k))}>{k}</button>)}
+            </div>
+          </fieldset>
           {err && <p className="text-sm font-semibold text-red-700 sm:col-span-2" role="alert">{err}</p>}
           <div className="flex gap-3 sm:col-span-2">
             <button className={`${btn.base} ${btn.primary}`}>Publish vacancy</button>
-            <a href="#" className={`${btn.base} ${btn.outline}`}>Cancel</a>
+            <a href="#jobs" className={`${btn.base} ${btn.outline}`}>Cancel</a>
           </div>
         </form>
       </Card>
+      <div className="sticky top-22 space-y-3">
+        <p className="text-sm font-bold text-chefi-ink/70">👀 Live preview: how cooks will see it</p>
+        <Card className="overflow-hidden"><JobRow j={preview} preview /></Card>
+        <p className="text-xs text-chefi-ink/60">Posts that show pay up front get more serious applicants. Pay, schedule and duties are required.</p>
+      </div>
     </div>
   )
 }
