@@ -30,7 +30,7 @@ El resultado queda en la carpeta `dist/` y funciona en cualquier hosting estáti
 |---|---|
 | Todos los textos, cifras, precios y fuentes | `src/content.ts` |
 | Colores y tipografías | `src/index.css` (bloque `@theme`) |
-| Logos | `public/logo/` (los SVG son la versión nítida; los PNG `original-*` son los originales del plan de marketing) |
+| Logos | `public/logo/` (versiones SVG nítidas del logo de la marca) |
 | Ícono de la pestaña | `public/favicon.svg` |
 | Imagen para compartir en redes | `public/og.png` |
 | Nombres del equipo | `src/sections/Business.tsx`, busca `TEAM PLACEHOLDER` |
