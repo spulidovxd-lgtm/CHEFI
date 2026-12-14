@@ -1,14 +1,13 @@
-import React from 'react';
-import {AbsoluteFill, Easing, interpolate, random, spring, useCurrentFrame} from 'remotion';
+import React, {createContext, useContext} from 'react';
+import {AbsoluteFill, Easing, Img, interpolate, random, spring, staticFile, useCurrentFrame} from 'remotion';
+import {CameraMotionBlur} from '@remotion/motion-blur';
+import {B, FPS} from './beats';
 import {C, DISPLAY, UI} from './brand';
-
-export const FPS = 60;
-export const BEAT = 30; // 120 BPM
-export const LEAD = 7; // half of the 14-frame transition overlap: scenes start 7 frames before their beat
 
 export const EASE_IN = Easing.bezier(0.16, 1, 0.3, 1); // entrances
 export const EASE_OUT = Easing.bezier(0.7, 0, 0.84, 0); // exits
 export const EASE_CAM = Easing.inOut(Easing.cubic); // camera moves
+export const EASE_PAN = Easing.bezier(0.65, 0, 0.35, 1); // whip pans: slow out, fast through the cut, slow in
 
 const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 
@@ -24,8 +23,17 @@ export const sp = (t: number, from: number, kind: 'soft' | 'pop' = 'soft') =>
     config: kind === 'soft' ? {damping: 200} : {damping: 14, stiffness: 120, mass: 0.8},
   });
 
-/** Scene time: 0 = the scene's beat-aligned start. */
-export const useT = () => useCurrentFrame() - LEAD;
+export type Transition = 'fade' | 'whipL' | 'whipU' | 'zoom';
+export const HALF: Record<Transition, number> = {fade: 24, whipL: 12, whipU: 12, zoom: 12};
+
+const Clock = createContext({lead: 0, b0: 0});
+
+/** Scene clock: t = frames since the scene's beat (negative during the incoming transition); k(n) = frame of beat n. */
+export const useClock = () => {
+  const {lead, b0} = useContext(Clock);
+  const t = useCurrentFrame() - lead;
+  return {t, k: (n: number) => B(b0 + n) - B(b0)};
+};
 
 /** Button squish: press at frame `at`, release with a small overshoot. Returns a scale. */
 export const squish = (t: number, at: number) =>
@@ -39,32 +47,63 @@ export const glass = (radius = 16): React.CSSProperties => ({
   boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 30px 80px rgba(3,6,30,0.45)',
 });
 
-/** Scene wrapper: 14-frame scale+blur transitions in and out, and a camera that never stops drifting. */
-export const Scene: React.FC<{dur: number; seed: number; enter?: boolean; exit?: boolean; children: React.ReactNode}> = ({
-  dur,
-  seed,
-  enter = true,
-  exit = true,
-  children,
-}) => {
+type ShellProps = {dur: number; seed: number; enter?: Transition; exit?: Transition; children: React.ReactNode};
+
+const Camera: React.FC<ShellProps> = ({dur, seed, enter, exit, children}) => {
   const f = useCurrentFrame();
-  const inP = enter ? tw(f, 0, 14) : 1;
-  const outP = exit ? tw(f, dur - 14, 14, 0, 1, EASE_OUT) : 0;
-  const drift = interpolate(f, [0, dur], [0, 1], {...clamp, easing: EASE_CAM});
-  const dx = (random(`dx${seed}`) - 0.5) * 28;
-  const dy = (random(`dy${seed}`) - 0.5) * 28;
-  const scale = (0.94 + 0.06 * inP) * (1 + 0.08 * outP) * (1 + 0.05 * drift);
-  const blur = 12 * (1 - inP) + 12 * outP;
+  const hin = enter ? HALF[enter] : 0;
+  const hout = exit ? HALF[exit] : 0;
+  const e = enter ? interpolate(f, [0, 2 * hin], [0, 1], {...clamp, easing: enter === 'fade' ? EASE_CAM : EASE_PAN}) : 1;
+  const x = exit ? interpolate(f, [dur - 2 * hout, dur], [0, 1], {...clamp, easing: exit === 'fade' ? EASE_CAM : EASE_PAN}) : 0;
+  let tx = 0;
+  let ty = 0;
+  let s = 1;
+  let o = 1;
+  let blur = 0;
+  if (enter === 'whipL') tx += 1920 * (1 - e);
+  if (enter === 'whipU') ty += 1080 * (1 - e);
+  if (enter === 'zoom') (s *= 0.72 + 0.28 * e), (o *= e), (blur += 14 * (1 - e));
+  if (enter === 'fade') (o *= e), (blur += 8 * (1 - e)), (s *= 1.04 - 0.04 * e);
+  if (exit === 'whipL') tx -= 1920 * x;
+  if (exit === 'whipU') ty -= 1080 * x;
+  if (exit === 'zoom') (s *= 1 + 1.3 * x), (o *= 1 - x), (blur += 16 * x);
+  if (exit === 'fade') (o *= 1 - x), (blur += 8 * x);
+  // the camera never stops: a slow lateral pan and push-in across the whole scene
+  const d = interpolate(f, [0, dur], [-1, 1], {...clamp, easing: EASE_CAM});
+  const dir = random(`pan${seed}`) < 0.5 ? -1 : 1;
+  tx += dir * 34 * d;
+  ty += (random(`ty${seed}`) - 0.5) * 16 * d;
+  s *= 1.02 + 0.02 * d;
   return (
     <AbsoluteFill
       style={{
-        opacity: inP * (1 - outP),
-        transform: `translate(${dx * drift}px, ${dy * drift}px) scale(${scale})`,
+        opacity: o,
+        transform: `translate(${tx}px, ${ty}px) scale(${s})`,
         filter: blur > 0.05 ? `blur(${blur}px)` : undefined,
       }}
     >
       {children}
     </AbsoluteFill>
+  );
+};
+
+/** Scene wrapper: transitions in/out (whip pans get real motion blur) and a camera that keeps drifting. */
+export const Scene: React.FC<ShellProps & {b0: number; lead: number}> = ({b0, lead, ...props}) => {
+  const f = useCurrentFrame();
+  const {dur, enter, exit} = props;
+  const whipIn = (enter === 'whipL' || enter === 'whipU') && f <= 2 * HALF[enter] + 1;
+  const whipOut = (exit === 'whipL' || exit === 'whipU') && f >= dur - 2 * HALF[exit] - 1;
+  const body = <Camera {...props} />;
+  return (
+    <Clock.Provider value={{lead, b0}}>
+      {whipIn || whipOut ? (
+        <CameraMotionBlur shutterAngle={180} samples={8}>
+          {body}
+        </CameraMotionBlur>
+      ) : (
+        body
+      )}
+    </Clock.Provider>
   );
 };
 
@@ -114,8 +153,8 @@ const LAYERS = [
   {speed: 1, blur: 0, count: 5, rMin: 60, rMax: 150},
 ];
 
-/** Three parallax layers of soft circles, kept toward the edges so they frame the subject. */
-export const Circles: React.FC<{opacity: number}> = ({opacity}) => {
+/** Three parallax layers of soft circles, kept toward the edges; they also slide with the camera's whip pans. */
+export const Circles: React.FC<{opacity: number; cam: {x: number; y: number}}> = ({opacity, cam}) => {
   const f = useCurrentFrame();
   if (opacity <= 0) return null;
   return (
@@ -127,9 +166,11 @@ export const Circles: React.FC<{opacity: number}> = ({opacity}) => {
             const gold = i >= L.count; // two small gold dots per layer
             const r = gold ? 5 + random(`gr${k}`) * 5 : L.rMin + random(`r${k}`) * (L.rMax - L.rMin);
             const left = random(`side${k}`) < 0.5;
-            const x = left ? random(`x${k}`) * 420 : 1920 - random(`x${k}`) * 420;
+            const spanX = 1920 + 2 * r + 400;
+            const x0 = (left ? random(`x${k}`) * 420 : 1920 - random(`x${k}`) * 420) + cam.x * L.speed * 0.35;
+            const x = (((x0 + r + 200) % spanX) + spanX) % spanX - r - 200;
             const span = 1080 + 2 * r + 200;
-            const y = ((((random(`y${k}`) * span - f * L.speed * 1.4) % span) + span) % span) - r - 100;
+            const y = ((((random(`y${k}`) * span - f * L.speed * 1.4 + cam.y * L.speed * 0.35) % span) + span) % span) - r - 100;
             const sway = Math.sin((f / 240) * Math.PI * 2 * (0.5 + random(`s${k}`))) * 18 * L.speed;
             const color = gold ? C.gold : random(`c${k}`) < 0.55 ? C.mid : C.chefi;
             return (
@@ -151,6 +192,102 @@ export const Circles: React.FC<{opacity: number}> = ({opacity}) => {
         </AbsoluteFill>
       ))}
     </AbsoluteFill>
+  );
+};
+
+/** Center glow that breathes with every pulse of the music. */
+export const BeatGlow: React.FC<{env: number; opacity: number}> = ({env, opacity}) => (
+  <AbsoluteFill style={{opacity: opacity * (0.55 + 0.45 * env)}}>
+    <AbsoluteFill style={{background: 'radial-gradient(ellipse 55% 60% at 50% 48%, rgba(51,67,196,0.32) 0%, rgba(12,25,141,0.18) 45%, rgba(12,25,141,0) 75%)'}} />
+  </AbsoluteFill>
+);
+
+/** Emotional word-by-word reveal: each word rises out of a soft blur on its own beat. */
+export const Words: React.FC<{
+  t: number;
+  words: {text: string; at: number; color?: string}[];
+  size: number;
+  style?: React.CSSProperties;
+}> = ({t, words, size, style}) => (
+  <div style={{fontFamily: DISPLAY, fontWeight: 800, fontSize: size, lineHeight: 1.08, letterSpacing: '-0.04em', color: C.white, whiteSpace: 'nowrap', ...style}}>
+    {words.map((w, i) => {
+      const p = sp(t, w.at);
+      return (
+        <span
+          key={i}
+          style={{
+            display: 'inline-block',
+            marginRight: '0.24em',
+            color: w.color,
+            opacity: Math.min(1, p * 1.5),
+            filter: p < 0.995 ? `blur(${10 * (1 - p)}px)` : undefined,
+            transform: `translateY(${34 * (1 - p)}px) scale(${1.06 - 0.06 * p})`,
+            textShadow: w.color === C.gold ? `0 0 ${28 * p}px rgba(255,200,61,0.35)` : '0 6px 30px rgba(3,6,30,0.55)',
+          }}
+        >
+          {w.text}
+        </span>
+      );
+    })}
+  </div>
+);
+
+/** Photo in a rounded frame with a slow Ken Burns pan and a Chefi-blue grade. Never wider than 1000 px. */
+export const Photo: React.FC<{
+  src: string;
+  w: number;
+  h: number;
+  t: number;
+  dur: number;
+  from?: [number, number, number]; // x%, y%, scale at the start
+  to?: [number, number, number];
+  dim?: number;
+  radius?: number;
+  style?: React.CSSProperties;
+}> = ({src, w, h, t, dur, from = [-3, 0, 1.08], to = [3, 0, 1.14], dim = 0.35, radius = 28, style}) => {
+  const p = interpolate(t, [0, dur], [0, 1], {...clamp, easing: EASE_CAM});
+  const [x, y, s] = from.map((v, i) => v + (to[i] - v) * p);
+  return (
+    <div style={{position: 'relative', width: w, height: h, borderRadius: radius, overflow: 'hidden', boxShadow: '0 40px 100px rgba(3,6,30,0.6)', ...style}}>
+      <Img
+        src={staticFile(src)}
+        style={{
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+          transform: `translate(${x}%, ${y}%) scale(${s})`,
+          filter: 'saturate(0.85) contrast(1.06)',
+        }}
+      />
+      <div style={{position: 'absolute', inset: 0, background: `linear-gradient(180deg, rgba(7,13,77,${dim * 0.6}) 0%, rgba(7,13,77,${dim}) 100%)`, mixBlendMode: 'multiply'}} />
+      <div style={{position: 'absolute', inset: 0, background: 'radial-gradient(ellipse 60% 50% at 80% 10%, rgba(255,200,61,0.18), transparent 70%)', mixBlendMode: 'screen'}} />
+      <div style={{position: 'absolute', inset: 0, borderRadius: radius, boxShadow: 'inset 0 0 0 1px rgba(238,240,252,0.18)'}} />
+    </div>
+  );
+};
+
+/** Small gold label above a headline, e.g. FOR CHEFS & COOKS. */
+export const Eyebrow: React.FC<{t: number; at: number; text: string}> = ({t, at, text}) => {
+  const p = sp(t, at);
+  return (
+    <div
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 12,
+        fontFamily: UI,
+        fontWeight: 700,
+        fontSize: 28,
+        letterSpacing: `${0.3 - 0.12 * p}em`,
+        color: C.gold,
+        opacity: p,
+        transform: `translateX(${(1 - p) * -24}px)`,
+        marginBottom: 18,
+      }}
+    >
+      <span style={{width: 40 * p, height: 3, borderRadius: 2, background: C.gold, display: 'inline-block'}} />
+      {text}
+    </div>
   );
 };
 

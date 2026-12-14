@@ -1,9 +1,8 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, random} from 'remotion';
 import {C, DISPLAY, Spatula, UI} from '../brand';
-import {BEAT, Glow, Kinetic, glass, sp, tw, useT} from '../kit';
+import {Eyebrow, Glow, Kinetic, glass, sp, tw, useClock} from '../kit';
 
-const FILLS = [60, 60 + BEAT, 60 + 2 * BEAT, 60 + 3 * BEAT, 60 + 4 * BEAT]; // one spatula per beat
 const SH = 170; // spatula height
 const SW = SH / 3;
 const SGAP = 56;
@@ -50,17 +49,19 @@ const Burst: React.FC<{t: number; at: number}> = ({t, at}) => {
   );
 };
 
-export const S3Rating: React.FC = () => {
-  const t = useT();
-  const card = sp(t, -2);
+export const Rating: React.FC = () => {
+  const {t, k} = useClock();
+  const FILLS = [k(2), k(3), k(4), k(5), k(6)]; // one spatula per beat
+  const card = sp(t, -12);
   const rowW = 5 * SW + 4 * SGAP;
   return (
     <AbsoluteFill>
       <Glow x={1420} y={540} size={1300} />
-      <div style={{position: 'absolute', left: 150, top: 300}}>
-        <Kinetic t={t} at={8} size={110} segs={[{text: 'Rate the'}]} />
-        <Kinetic t={t} at={24} size={120} segs={[{text: 'KITCHEN', color: C.gold}]} />
-        <div style={{marginTop: 30, opacity: tw(t, 44, 24), transform: `translateY(${(1 - tw(t, 44, 24)) * 16}px)`}}>
+      <div style={{position: 'absolute', left: 150, top: 280}}>
+        <Eyebrow t={t} at={k(0)} text="FOR CHEFS & COOKS" />
+        <Kinetic t={t} at={k(0.5)} size={110} stagger={1} segs={[{text: 'Rate the'}]} />
+        <Kinetic t={t} at={k(1)} size={120} stagger={1} segs={[{text: 'KITCHEN', color: C.gold}]} />
+        <div style={{marginTop: 30, opacity: tw(t, k(2), 24), transform: `translateY(${(1 - tw(t, k(2), 24)) * 16}px)`}}>
           <div style={{fontFamily: UI, fontWeight: 500, fontSize: 32, color: C.soft}}>Only verified hires rate · after 15 days on the job</div>
         </div>
       </div>
@@ -76,7 +77,7 @@ export const S3Rating: React.FC = () => {
             padding: '44px 50px',
             boxSizing: 'border-box',
             opacity: Math.min(1, card * 1.4),
-            transform: `translateX(${(1 - card) * 140}px) rotateY(${interpolate(card, [0, 1], [-24, -7]) + tw(t, 30, 200, 0, 3)}deg)`,
+            transform: `translateX(${(1 - card) * 140}px) rotateY(${interpolate(card, [0, 1], [-24, -7]) + tw(t, 30, k(8), 0, 3)}deg)`,
             transformOrigin: '0 50%',
           }}
         >

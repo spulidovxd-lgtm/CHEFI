@@ -12,7 +12,16 @@ Photos copied from the CHEFI site (`src/app/photos/`). All come from [Wikimedia 
 | `public/photos/arepa2.webp` | [Arepa de trigo.JPG](https://commons.wikimedia.org/wiki/File:Arepa_de_trigo.JPG) | Pintoandres90 | CC BY-SA 3.0 |
 | `public/photos/hotel.webp` | [Breakfast buffet Marriott Hotel Lima 01.jpg](https://commons.wikimedia.org/wiki/File:Breakfast_buffet_Marriott_Hotel_Lima_01.jpg) | Kim | CC BY-SA 2.0 |
 | `public/photos/ramen.webp` | [Ramen Bowl 2.jpg](https://commons.wikimedia.org/wiki/File:Ramen_Bowl_2.jpg) | Shisma | CC BY 4.0 |
+| `public/photos/hero.webp` | [Cooking, 2015.jpg](https://commons.wikimedia.org/wiki/File:Cooking,_2015.jpg) | Matthias Ripp | CC BY 2.0 |
+| `public/photos/kitchen.webp` | [Kitchen setup showcasing grilling equipment and cooking tools at a busy restaurant undefined.jpg](https://commons.wikimedia.org/wiki/File:Kitchen_setup_showcasing_grilling_equipment_and_cooking_tools_at_a_busy_restaurant_undefined.jpg) | Shixart1985 | CC BY 2.0 |
+| `public/photos/plating.webp` | [Eighth Army Chef of the Year competition (9182185).jpg](https://commons.wikimedia.org/wiki/File:Eighth_Army_Chef_of_the_Year_competition_(9182185).jpg) | U.S. Army photo by Cpl. Hyung Ju Lee | Public domain |
+| `public/photos/prep.webp` | [Chef prepares fresh ingredients by chopping red vegetables.jpg](https://commons.wikimedia.org/wiki/File:Chef_prepares_fresh_ingredients_by_chopping_red_vegetables.jpg) | Shixart1985 | CC BY 2.0 |
+| `public/photos/team.webp` | [Staff in a kitchen restaurant, Goa.jpg](https://commons.wikimedia.org/wiki/File:Staff_in_a_kitchen_restaurant,_Goa.jpg) | Fredericknoronha | CC BY-SA 4.0 |
 
 # Fonts
 
 `public/fonts/plus-jakarta-sans-latin.woff2` (Plus Jakarta Sans) and `public/fonts/inter-latin.woff2` (Inter) are the Latin files served by Google Fonts, both under the SIL Open Font License 1.1.
+
+# Music
+
+The preview render uses the instrumental of Mac Miller's "Cinderella" (from 4:48). It is copyrighted and not licensed: it is not in this repository (`public/music/` is gitignored). To re-render, put the clip at `public/music/cinderella-instrumental.m4a`. Replace it with a licensed track before posting the video anywhere.

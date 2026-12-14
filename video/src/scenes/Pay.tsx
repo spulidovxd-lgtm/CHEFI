@@ -1,9 +1,8 @@
 import React from 'react';
-import {AbsoluteFill, Img, interpolate, staticFile, useCurrentFrame} from 'remotion';
-import {CameraMotionBlur} from '@remotion/motion-blur';
+import {AbsoluteFill, Img, interpolate, staticFile} from 'remotion';
 import {C, DISPLAY, UI} from '../brand';
 import {JOBS, cop, type Job} from '../data';
-import {EASE_CAM, Glow, Kinetic, LEAD, WordSwap, tw, useT} from '../kit';
+import {Eyebrow, Glow, Kinetic, WordSwap, tw, useClock} from '../kit';
 
 const CW = 340;
 const CH = 410;
@@ -55,11 +54,8 @@ const Card: React.FC<{job: Job}> = ({job}) => (
 );
 
 const Wall: React.FC = () => {
-  const t = useCurrentFrame() - LEAD;
-  // fast whip in (motion blur reads here), then a slow diagonal drift for the rest of the scene
-  const whip = tw(t, -LEAD, 110);
-  const drift = interpolate(t, [0, 247], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: EASE_CAM});
-  const y = 520 * (1 - whip) - 200 * drift;
+  const {t, k} = useClock();
+  const y = interpolate(t, [-12, k(8) + 12], [300, -300]);
   return (
     <AbsoluteFill style={{perspective: 1200, perspectiveOrigin: '40% 50%'}}>
     <div
@@ -84,8 +80,8 @@ const Wall: React.FC = () => {
   );
 };
 
-export const S2Pay: React.FC = () => {
-  const t = useT();
+export const Pay: React.FC = () => {
+  const {t, k} = useClock();
   return (
     <AbsoluteFill>
       <Glow x={1380} y={540} size={1500} />
@@ -95,17 +91,16 @@ export const S2Pay: React.FC = () => {
           WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 16%, black 100%)',
         }}
       >
-        <CameraMotionBlur shutterAngle={180} samples={6}>
-          <Wall />
-        </CameraMotionBlur>
+        <Wall />
       </AbsoluteFill>
-      <div style={{position: 'absolute', left: 150, top: 330}}>
-        <Kinetic t={t} at={8} size={100} segs={[{text: 'Every post'}]} />
+      <div style={{position: 'absolute', left: 150, top: 290}}>
+        <Eyebrow t={t} at={k(0)} text="FOR CHEFS & COOKS" />
+        <Kinetic t={t} at={k(0.5)} size={100} stagger={1} segs={[{text: 'Every post'}]} />
         <div style={{display: 'flex', alignItems: 'flex-end', fontFamily: DISPLAY, fontWeight: 800, fontSize: 100, color: C.white}}>
-          <Kinetic t={t} at={24} size={100} segs={[{text: 'shows '}]} style={{lineHeight: 1.2}} />
-          <WordSwap t={t} words={['PAY', 'HOURS', 'ROLE']} at={[36, 90, 150]} size={100} />
+          <Kinetic t={t} at={k(1)} size={100} stagger={1} segs={[{text: 'shows '}]} style={{lineHeight: 1.2}} />
+          <WordSwap t={t} words={['PAY', 'HOURS', 'ROLE']} at={[k(2), k(4), k(6)]} size={100} />
         </div>
-        <div style={{opacity: tw(t, 60, 24), transform: `translateY(${(1 - tw(t, 60, 24)) * 16}px)`, marginTop: 26}}>
+        <div style={{opacity: tw(t, k(3), 24), transform: `translateY(${(1 - tw(t, k(3), 24)) * 16}px)`, marginTop: 26}}>
           <div style={{fontFamily: UI, fontWeight: 500, fontSize: 32, color: C.soft}}>Pay in COP · hours · contract · duties</div>
         </div>
       </div>
