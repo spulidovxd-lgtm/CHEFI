@@ -278,7 +278,7 @@ export const S4Sides: React.FC = () => {
       ) : (
         <Phone />
       )}
-      <div style={{position: 'absolute', left: 96, top: 340}}>
+      <div style={{position: 'absolute', left: 150, top: 340}}>
         <Kinetic t={t} at={8} size={100} segs={[{text: 'Find your'}]} />
         <WordSwap t={t} words={['KITCHEN', 'CREW']} at={[22, FLIP]} size={120} />
         <div style={{marginTop: 22}}>

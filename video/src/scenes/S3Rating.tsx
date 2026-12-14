@@ -57,7 +57,7 @@ export const S3Rating: React.FC = () => {
   return (
     <AbsoluteFill>
       <Glow x={1420} y={540} size={1300} />
-      <div style={{position: 'absolute', left: 96, top: 300}}>
+      <div style={{position: 'absolute', left: 150, top: 300}}>
         <Kinetic t={t} at={8} size={110} segs={[{text: 'Rate the'}]} />
         <Kinetic t={t} at={24} size={120} segs={[{text: 'KITCHEN', color: C.gold}]} />
         <div style={{marginTop: 30, opacity: tw(t, 44, 24), transform: `translateY(${(1 - tw(t, 44, 24)) * 16}px)`}}>
@@ -70,7 +70,7 @@ export const S3Rating: React.FC = () => {
             position: 'absolute',
             left: 1050,
             top: 220,
-            width: 760,
+            width: 720,
             height: 620,
             ...glass(28),
             padding: '44px 50px',

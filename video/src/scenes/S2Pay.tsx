@@ -91,7 +91,7 @@ export const S2Pay: React.FC = () => {
       <Glow x={1380} y={540} size={1500} />
       <AbsoluteFill
         style={{
-          left: 760,
+          left: 820,
           WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 16%, black 100%)',
         }}
       >
@@ -99,7 +99,7 @@ export const S2Pay: React.FC = () => {
           <Wall />
         </CameraMotionBlur>
       </AbsoluteFill>
-      <div style={{position: 'absolute', left: 96, top: 330}}>
+      <div style={{position: 'absolute', left: 150, top: 330}}>
         <Kinetic t={t} at={8} size={100} segs={[{text: 'Every post'}]} />
         <div style={{display: 'flex', alignItems: 'flex-end', fontFamily: DISPLAY, fontWeight: 800, fontSize: 100, color: C.white}}>
           <Kinetic t={t} at={24} size={100} segs={[{text: 'shows '}]} style={{lineHeight: 1.2}} />
